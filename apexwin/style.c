@@ -628,13 +628,19 @@ VOID StyDrawTaskbar(PSURFACE s, RECT tb, BOOLEAN Top)
             GdiLiquidGlass(s, Apxw.Wallpaper, Apxw.WallBlur, tb, 0, ShSettings.Transparency ? ARGB(70, 230, 236, 246) : ARGB(220, 230, 236, 246), 6);
             break;
         }
+        if (!Aqua()) {
+            /* ApexOS 2012: a solid taskbar in the theme's colour, deepened so the white text reads - no glass */
+            GdiFillRect(s, tb, ShMix(RGB(18, 24, 34), ShColors.Taskbar & 0xFFFFFF, 150) | 0xFF000000);
+            GdiFillRect(s, MakeRect(0, edge, tb.right, 1), ARGB(60, 255, 255, 255));
+            break;
+        }
         GdiGlass(s, Apxw.WallBlur, InflateRectR(tb, 1), 0, ShColors.Taskbar, 150);
-        if (Aqua()) {
+        {
             for (LONG y = tb.top + 1; y < tb.bottom; y += 2) GdiFillRect(s, MakeRect(tb.left, y, tb.right - tb.left, 1), ARGB(18, 255, 255, 255));
             LONG h = tb.bottom - tb.top, half = h / 2;
             GdiGradientRect(s, MakeRect(tb.left, tb.top, tb.right - tb.left, half), ARGB(58, 255, 255, 255), ARGB(14, 255, 255, 255));
             GdiGradientRect(s, MakeRect(tb.left, tb.top + half, tb.right - tb.left, h - half), ARGB(0, 0, 0, 0), ARGB(46, 0, 6, 16));
-        } else GdiFillRect(s, tb, ARGB(26, 0, 8, 20));          /* ApexOS 2012: flat glass - no gloss, no shading */
+        }
         GdiFillRect(s, MakeRect(0, edge, tb.right, 1), ARGB(110, 255, 255, 255));
         GdiFillRect(s, MakeRect(0, Top ? edge - 1 : edge + 1, tb.right, 1), ARGB(70, 0, 10, 24));
         break;
@@ -794,14 +800,14 @@ VOID StyDrawTaskButton(PSURFACE s, RECT b, PSHWINDOW w, BOOLEAN Active, BOOLEAN 
 
 /* the ApexOS logo in each family's style (tools/mklogo.py): Fluent like Windows 11's, Metro like
    10's, Kid's Toy like XP's, Classic like 95's; Aero keeps the glass orb (Apxw.Orb), like 7's */
-enum { LG_FLUENT, LG_FLUENTH, LG_FLUENTB, LG_FLUENTBH, LG_METRO, LG_METROH, LG_LUNA, LG_CLASSIC, LG_COUNT };
+enum { LG_FLUENT, LG_FLUENTH, LG_FLUENTB, LG_FLUENTBH, LG_METRO, LG_METROH, LG_LUNA, LG_CLASSIC, LG_COLOR, LG_COUNT };
 static PAPXIMAGE Logos[LG_COUNT];
 static BOOLEAN LogosLoaded;
 
 static PAPXIMAGE Logo(int Which)
 {
     if (!LogosLoaded) {
-        static const PCWSTR files[LG_COUNT] = { L"FLUENT", L"FLUENTH", L"FLUENTB", L"FLUENTBH", L"METRO", L"METROH", L"LUNA", L"CLASSIC" };
+        static const PCWSTR files[LG_COUNT] = { L"FLUENT", L"FLUENTH", L"FLUENTB", L"FLUENTBH", L"METRO", L"METROH", L"LUNA", L"CLASSIC", L"COLOR" };
         LogosLoaded = TRUE;
         for (int i = 0; i < LG_COUNT; i++) {
             WCHAR p[96];
@@ -898,7 +904,8 @@ VOID StyDrawStart(PSURFACE s, RECT r, BOOLEAN Hot, BOOLEAN Open)
             if (Open) GdiFillRect(s, r, ShColors.Accent | 0xFF000000);
             else if (Hot) GdiFillRect(s, r, ARGB(60, 255, 255, 255));
             LONG isz = MIN(h - 14, 24);
-            GdiDrawImageScaled(s, Logo(LG_METRO), MakeRect((r.left + r.right - isz) / 2, (r.top + r.bottom - isz) / 2, isz, isz), 255);
+            /* pointed at, the logo shows in its own colours (LOGOS\COLOR.AIM); open, white on the accent */
+            GdiDrawImageScaled(s, Logo(Hot && !Open ? LG_COLOR : LG_METRO), MakeRect((r.left + r.right - isz) / 2, (r.top + r.bottom - isz) / 2, isz, isz), 255);
             return;
         }
         /* Aero: a halo behind the orb that brightens when you point at it; open, it glows warmer */

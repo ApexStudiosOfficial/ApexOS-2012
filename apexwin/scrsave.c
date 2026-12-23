@@ -243,7 +243,7 @@ static VOID FrameLogo(SAVER *s, PSURFACE S)
     MovePoint(&s->Lx, &s->Lvx, A.left, A.right - bw);
     MovePoint(&s->Ly, &s->Lvy, A.top, A.bottom - bh);
     LONG x = s->Lx / 16, y = s->Ly / 16;
-    /* Apex99's own mark: the A with its trail of coloured diamonds (no glow, as in its day) */
+    /* ApexOS 2012: the flat colourful mark (SYSTEM32\\LOGO.AIM, tools/mklogo.py flat()) */
     PAPXIMAGE mark = Apxw.Logo ? Apxw.Logo : Apxw.LogoBlack ? Apxw.LogoBlack : Apxw.OrbBig;
     GdiDrawImageScaled(S, mark, MakeRect(x + (bw - size) / 2, y, size, size), 255);
     FontDraw(S, f, x + (bw - tw) / 2, y + size + (s->Preview ? 11 : 40), "ApexOS 2012", RGB(236, 248, 255));

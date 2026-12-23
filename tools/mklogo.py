@@ -155,6 +155,7 @@ def make_all(root, save_apxi):
     save_apxi(flat(128, mono=(16, 16, 20)), os.path.join(s32, 'LOGOBLK.AIM'))
     save_apxi(flat(48, mono=(255, 255, 255)), os.path.join(logos, 'METRO.AIM'))
     save_apxi(flat(48, mono=(160, 220, 255)), os.path.join(logos, 'METROH.AIM'))
+    save_apxi(flat(48), os.path.join(logos, 'COLOR.AIM'))         # ApexOS 2012: the Start button's, pointed at
     save_apxi(matte(48, shadow=False), os.path.join(logos, 'LUNA.AIM'))
     save_apxi(classic(16), os.path.join(logos, 'CLASSIC.AIM'))
 

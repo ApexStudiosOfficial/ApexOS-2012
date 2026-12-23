@@ -1004,7 +1004,7 @@ static VOID SetupSplashBackground(PSURFACE S, RECT Clip)
 static VOID SetupSplashThread(PVOID Context)
 {
     UNREFERENCED_PARAMETER(Context);
-    ShDepthOverride = 16;
+    ShDepthOverride = 0;                        /* ApexOS 2012: true colour */
     PSURFACE s = Apxw.Back;
     RECT full = { 0, 0, Apxw.Width, Apxw.Height };
     GdiSetClip(s, NULL);
