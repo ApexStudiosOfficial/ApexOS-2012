@@ -319,6 +319,11 @@ static VOID Back(BOOLEAN Keep)
 
 static VOID OpenColor(VOID)
 {
+    if (IsGlass(ShSettings.Theme)) {                /* ApexOS 2012: the Metro update's flat Color and Appearance page */
+        ShOpenWindow(&WindowColorWindow);
+        ShBringToFront(&WindowColorWindow);
+        return;
+    }
     Page = 1;
     Chosen = SavedTheme = ShSettings.Theme;
     SavedIntensity = ShSettings.Intensity;

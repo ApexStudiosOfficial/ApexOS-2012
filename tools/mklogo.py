@@ -1,7 +1,7 @@
 """mklogo.py - the ApexOS logo (Milestone 22): one mark (a peak like an A: two legs, a crossbar and a star at the summit, in four
 colours like Windows' flag) drawn in each theme family's style:
 
-  Aero (like Windows 7)        the mark on a dark glass orb      SYSTEM32\\ORB.AIM, ORBHOT.AIM, ORBBIG.AIM
+  Aero (ApexOS 2012)           the mark in white on a flat blue tile   SYSTEM32\\ORB.AIM, ORBHOT.AIM, ORBBIG.AIM
   Fluent (like Windows 11)     a flat blue gradient              SYSTEM32\\LOGOS\\FLUENT.AIM
   Metro (like Windows 10)      flat white                        SYSTEM32\\LOGOS\\METRO.AIM
   Kid's Toy (like Windows XP)  glossy colours, a soft shadow     SYSTEM32\\LOGOS\\LUNA.AIM
@@ -105,6 +105,17 @@ def aero(size, hover=False):
     over(img, (10, 30, 60), ring * 0.7)
     return finish(img, size)
 
+def metrotile(size, hover=False):
+    """ApexOS 2012 (the Metro update): no glass orb - a flat square tile in blue, the mark in white on it"""
+    S = size * 4
+    img = np.zeros((S, S, 4), np.float32)
+    pad = S // 16
+    img[pad:S - pad, pad:S - pad, :3] = np.array([0x3a, 0x96, 0xee] if hover else [0x1e, 0x78, 0xd2], np.float32) / 255
+    img[pad:S - pad, pad:S - pad, 3] = 1
+    for poly, rgb in parts(S, 0.20, 0.20, 0.60):
+        over(img, (255, 255, 255), mask(S, poly))
+    return finish(img, size)
+
 def classic(size=16):
     """Classic (95): pixel art, four colours with black outlines, no smoothing"""
     S = 64
@@ -131,10 +142,10 @@ def make_all(root, save_apxi):
     import os
     s32 = os.path.join(root, 'SYSTEM32'); logos = os.path.join(s32, 'LOGOS')
     os.makedirs(logos, exist_ok=True)
-    save_apxi(aero(40), os.path.join(s32, 'ORB.AIM'))
-    save_apxi(aero(40, True), os.path.join(s32, 'ORBHOT.AIM'))
-    save_apxi(aero(128), os.path.join(s32, 'ORBBIG.AIM'))
-    save_apxi(matte(128), os.path.join(s32, 'LOGO.AIM'))       # ApexOS 2012: the mark in matte plastic, like XP's flag
+    save_apxi(metrotile(40), os.path.join(s32, 'ORB.AIM'))     # ApexOS 2012: a flat Metro tile where the orb was
+    save_apxi(metrotile(40, True), os.path.join(s32, 'ORBHOT.AIM'))
+    save_apxi(metrotile(128), os.path.join(s32, 'ORBBIG.AIM'))
+    save_apxi(flat(128), os.path.join(s32, 'LOGO.AIM'))        # ApexOS 2012: the colourful mark, flat
     fl = ((0x5F, 0xC8, 0xFF), (0x00, 0x5F, 0xD8))
     save_apxi(flat(48, grad=fl), os.path.join(logos, 'FLUENT.AIM'))
     save_apxi(flat(48, grad=((0x8A, 0xDA, 0xFF), (0x1A, 0x80, 0xF0))), os.path.join(logos, 'FLUENTH.AIM'))

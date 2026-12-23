@@ -479,6 +479,9 @@ static const ULONG MetroStart[MCOLORS] = {
     RGB(0, 90, 100), RGB(30, 70, 160), RGB(80, 40, 150), RGB(150, 20, 50), RGB(190, 70, 20), RGB(90, 100, 20),
     RGB(232, 236, 240), RGB(240, 230, 210), RGB(248, 222, 230),
 };
+/* ApexOS 2012: the Metro update's own Color and Appearance page - the flat swatches and the mixer,
+   with transparency and the colour intensity, and a little desktop to see it on; no Start screen */
+static BOOLEAN Wc2012;
 static RECT McStart(RECT c, int i) { return MakeRect(c.left + 24 + i * 36, c.top + 306, 30, 30); }
 static RECT McPattern(RECT c, int i) { return MakeRect(c.left + 24 + i * 124, c.top + 372, 110, 62); }
 static RECT McTiles(RECT c) { return MakeRect(c.left + 24, c.top + 470, 300, 18); }
@@ -489,9 +492,13 @@ static RECT WcSwatch(RECT c, int i)
     if (WcMetro) return MakeRect(c.left + 24 + (i % 8) * 40, c.top + 70 + (i / 8) * 40, 34, 34);
     return MakeRect(c.left + 24 + (i % 8) * 64, c.top + 70 + (i / 8) * 66, 54, 40);
 }
-static RECT WcTransp(RECT c) { return MakeRect(c.left + 24, c.top + 214, 200, 18); }
+static RECT WcTransp(RECT c) { return Wc2012 ? MakeRect(c.left + 24, c.top + 164, 200, 18) : MakeRect(c.left + 24, c.top + 214, 200, 18); }
 static RECT WcTrack(RECT c, int Id)
 {
+    if (Wc2012) {
+        LONG y = Id == WC_INTENSITY ? 206 : Id == WC_HUE ? 272 : Id == WC_SAT ? 302 : 332;
+        return (RECT){ c.left + 160, c.top + y, c.left + 350, c.top + y + 6 };
+    }
     if (WcMetro) {
         LONG y = Id == WC_HUE ? 172 : Id == WC_SAT ? 202 : 232;
         return (RECT){ c.left + 130, c.top + y, c.left + 340, c.top + y + 6 };
@@ -606,8 +613,60 @@ static VOID PaintMetro(PSHWINDOW w, PSURFACE s, RECT c)
     ShDrawButton(s, WcButton(c, WC_CANCEL), "Cancel", w->Hot == WC_CANCEL, w->Pressed == WC_CANCEL);
 }
 
+/* a little desktop in the chosen colour: the picture, a window of glass and the taskbar */
+static VOID Preview2012(PSURFACE s, RECT pv)
+{
+    PSURFACE wp = Apxw.Wallpaper;
+    if (wp) GdiStretchSurface(s, pv, wp, MakeRect(0, 0, wp->Width, wp->Height), 0);
+    else GdiFillRect(s, pv, RGB(30, 110, 200));
+    ULONG g = ShColors.GlassActive;
+    LONG a = ShSettings.Transparency ? 120 + (LONG)ShSettings.Intensity : 255;
+    ULONG glass = (g & 0xFFFFFF) | ((ULONG)MIN(a, 255) << 24);
+    RECT win = MakeRect(pv.left + 30, pv.top + 18, (pv.right - pv.left) * 3 / 5, (pv.bottom - pv.top) * 3 / 5);
+    GdiFillRect(s, win, glass);
+    GdiRoundFrame(s, win, 0, ARGB(170, 0, 0, 0));
+    GdiFillRect(s, MakeRect(win.left + 5, win.top + 16, win.right - win.left - 10, win.bottom - win.top - 21), RGB(255, 255, 255));
+    GdiFillRect(s, MakeRect(win.right - 22, win.top + 1, 17, 11), RGB(199, 80, 80));
+    RECT tb = MakeRect(pv.left, pv.bottom - 16, pv.right - pv.left, 16);
+    GdiFillRect(s, tb, (ShColors.Taskbar & 0xFFFFFF) | ((ULONG)MIN(a + 30, 255) << 24));
+    GdiFillRect(s, MakeRect(tb.left, tb.top, tb.right - tb.left, 1), ARGB(110, 255, 255, 255));
+    GdiFillRect(s, MakeRect(tb.left + 4, tb.top + 3, 10, 10), RGB(255, 255, 255));
+}
+
+static VOID Paint2012(PSHWINDOW w, PSURFACE s, RECT c)
+{
+    ULONG head = RGB(30, 57, 145), ink = RGB(20, 20, 20), soft = RGB(96, 100, 108);
+    FontDraw(s, ShHeadingFont(), c.left + 24, c.top + 34, "Color and Appearance", head);
+    FontDraw(s, Apxw.FontUi, c.left + 24, c.top + 56, "Change the color of your window borders, Start menu, and taskbar", soft);
+    ULONG cur = ShAppearance.CustomColor ? ShAppearance.Color & 0xFFFFFF : 0;
+    for (int i = 0; i < MCOLORS; i++) {
+        RECT r = WcSwatch(c, i);
+        BOOLEAN sel = i == 0 ? !ShAppearance.CustomColor : ShAppearance.CustomColor && cur == MetroWindow[i];
+        FlatSwatch(s, r, i == 0 ? ThemeTint() : MetroWindow[i], sel, w->Hot == WC_SWATCH + i);
+        if (i == 0) FontDraw(s, Apxw.FontSmall, r.left + 3, r.bottom - 5, "Auto", RGB(255, 255, 255));
+    }
+    RECT tr = WcTransp(c);
+    ShDrawCheckbox(s, tr.left, tr.top + 1, ShSettings.Transparency, w->Hot == WC_TRANSP);
+    FontDraw(s, Apxw.FontUi, tr.left + 22, tr.top + 13, "Enable transparency", ink);
+    PaintSlider(w, s, c, WC_INTENSITY, "Color intensity:", (LONG)ShSettings.Intensity, 100);
+    FontDraw(s, Apxw.FontUiBold, c.left + 24, c.top + 250, "Color mixer", head);
+    GdiFillRect(s, MakeRect(c.left + 110, c.top + 245, c.right - c.left - 134, 1), RGB(220, 220, 224));
+    PaintSlider(w, s, c, WC_HUE, "Hue:", (LONG)Mh, 359);
+    PaintSlider(w, s, c, WC_SAT, "Saturation:", (LONG)Ms, 100);
+    PaintSlider(w, s, c, WC_BRI, "Brightness:", (LONG)Mv, 100);
+    RECT pv = MakeRect(c.right - 24 - 220, c.top + 70, 220, 140);
+    Preview2012(s, pv);
+    GdiRoundFrame(s, InflateRectR(pv, 1), 0, RGB(160, 160, 160));
+    RECT f = { c.left, c.bottom - 50, c.right, c.bottom };
+    GdiFillRect(s, f, RGB(240, 240, 240));
+    GdiFillRect(s, MakeRect(f.left, f.top, f.right - f.left, 1), RGB(223, 223, 223));
+    ShDrawButton(s, WcButton(c, WC_SAVE), "Save changes", w->Hot == WC_SAVE, w->Pressed == WC_SAVE);
+    ShDrawButton(s, WcButton(c, WC_CANCEL), "Cancel", w->Hot == WC_CANCEL, w->Pressed == WC_CANCEL);
+}
+
 static VOID PaintWc(PSHWINDOW w, PSURFACE s, RECT c)
 {
+    if (Wc2012) { Paint2012(w, s, c); return; }
     if (WcMetro) { PaintMetro(w, s, c); return; }
     FontDraw(s, Apxw.FontUiBold, c.left + 24, c.top + 28, "Change the colour of your windows, Start menu and taskbar", ShColors.Heading);
     FontDraw(s, Apxw.FontUi, c.left + 24, c.top + 48, "Click a colour, or mix your own below.", RGB(96, 110, 126));
@@ -649,6 +708,13 @@ static int HitWc(PSHWINDOW w, LONG x, LONG y, RECT c)
 {
     UNREFERENCED_PARAMETER(w);
     RECT r;
+    if (Wc2012) {
+        for (int i = 0; i < MCOLORS; i++) { r = WcSwatch(c, i); if (PtInRect(&r, x, y)) return WC_SWATCH + i; }
+        r = WcTransp(c); if (PtInRect(&r, x, y)) return WC_TRANSP;
+        for (int id = WC_INTENSITY; id <= WC_BRI; id++) { r = WcHit(c, id); if (PtInRect(&r, x, y)) return id; }
+        for (int id = WC_SAVE; id <= WC_CANCEL; id++) { r = WcButton(c, id); if (PtInRect(&r, x, y)) return id; }
+        return 0;
+    }
     if (WcMetro) {
         for (int i = 0; i < MCOLORS; i++) { r = WcSwatch(c, i); if (PtInRect(&r, x, y)) return WC_SWATCH + i; }
         for (int i = 0; i < MCOLORS; i++) { r = McStart(c, i); if (PtInRect(&r, x, y)) return MC_START + i; }
@@ -766,8 +832,10 @@ static VOID OpenedWc(PSHWINDOW w)
     SyncMixer();
     /* Metro Light and Dark: Windows 8's page, a little bigger, with the Start screen's colours */
     WcMetro = ShMetro8();
-    LONG cw = WcMetro ? 640 : 560, ch = WcMetro ? 560 : 460;
-    w->Title = WcMetro ? "Colour and Appearance" : "Window Color and Appearance";
+    Wc2012 = ShStyle == STYLE_AERO;                  /* ApexOS 2012: its own flat page with Aero */
+    if (Wc2012) WcMetro = TRUE;                      /* (the same flat swatches) */
+    LONG cw = Wc2012 ? 620 : WcMetro ? 640 : 560, ch = Wc2012 ? 420 : WcMetro ? 560 : 460;
+    w->Title = Wc2012 ? "Color and Appearance" : WcMetro ? "Colour and Appearance" : "Window Color and Appearance";
     LONG top = MIN(w->Rect.top, MAX(0, (LONG)Apxw.Height - 48 - ch - TITLE_H - FRAME));
     w->Rect = MakeRect(w->Rect.left, top, cw + 2 * FRAME, ch + TITLE_H + FRAME);
 }

@@ -398,6 +398,15 @@ static BOOLEAN CustomBack(PSURFACE s)
 }
 
 /* the lock screen of Windows 8 to 11: the wallpaper and the time, Off pixels up */
+/* ApexOS 2012: the lock screen's own picture (WEB\LOGON.JPG, tools/mkwalls8.py), at the screen's size */
+static PSURFACE LockPic;
+static PSURFACE LockPicture(VOID)
+{
+    if (LockPic && (LockPic->Width != SW || LockPic->Height != SH)) { GdiFreeSurface(LockPic); LockPic = NULL; }
+    if (!LockPic) LockPic = ShLoadFillPicture(L"\\SystemRoot\\WEB\\LOGON.JPG", SW, SH);
+    return LockPic;
+}
+
 static VOID PaintCurtain(PSURFACE s, LONG Off)
 {
     RECT v, full = MakeRect(0, 0, SW, SH - Off);
@@ -408,6 +417,7 @@ static VOID PaintCurtain(PSURFACE s, LONG Off)
     const LOGON_BACK *b = CurBack();                    /* Milestone 40: the login screen's picture or colour, if wanted */
     if (b->Lock && b->Kind == LBACK_PICTURE) { PSURFACE p = BackPicture(FALSE); if (p) { wp = p; own = TRUE; } }
     else if (b->Lock && b->Kind == LBACK_COLOR) { wp = NULL; fill = b->Color | 0xFF000000; }
+    else if (LStyle == SCREEN_METRO8 && LockPicture()) wp = LockPicture();   /* ApexOS 2012: the lock screen's picture */
     for (LONG y = v.top; y < v.bottom; y++) {
         LONG sy = y + Off;
         if (wp && sy < wp->Height && v.right <= wp->Width) memcpy(s->Bits + y * s->Stride + v.left, wp->Bits + sy * wp->Stride + v.left, (SIZE_T)(v.right - v.left) * 4);
@@ -425,12 +435,11 @@ static VOID PaintCurtain(PSURFACE s, LONG Off)
         GdiRoundRect(s, MakeRect(x - 22, y + 30, 5, 190), 2, ShColors.Accent, ShColors.Accent);
         BigText(s, x, y, t, 16, RGB(255, 255, 255));
         BigText(s, x + 4, y + 168, d, 5, RGB(235, 238, 245));
-    } else if (LStyle == SCREEN_METRO8) {                   /* a flat block of colour in the top right holding the time */
-        RECT blk = MakeRect(SW - MAX(tw, dw) - 100, 50 - Off, MAX(tw, dw) + 60, 250);
-        GdiFillRect(s, blk, (Metro8Color() & 0xFFFFFF) | 0xE6000000);
-        GdiFillRect(s, MakeRect(blk.left, blk.bottom - 6, blk.right - blk.left, 6), ARGB(60, 255, 255, 255));
-        BigText(s, blk.left + 30, blk.top + 8, t, 16, RGB(255, 255, 255));
-        BigText(s, blk.left + 34, blk.top + 170, d, 5, RGB(235, 245, 255));
+    } else if (LStyle == SCREEN_METRO8) {                   /* ApexOS 2012: the big time and the date, low on the left, straight on the picture */
+        LONG x = 64, y = SH - 330 - Off;
+        GdiSoftGlow(s, x + tw / 2, y + 120, tw / 2 + 80, ARGB(own ? 100 : 60, 0, 0, 0));
+        BigText(s, x, y, t, 16, RGB(255, 255, 255));
+        BigText(s, x + 6, y + 168, d, 5, RGB(235, 242, 250));
     } else {                                                /* Metro 2015: a dark pane in the top left */
         RECT pane = MakeRect(36, 36 - Off, MAX(tw, dw) + 64, 262);
         GdiFillRect(s, pane, ARGB(130, 0, 10, 30));
@@ -603,7 +612,11 @@ static ULONG Metro8Color(VOID) { return ShMix(ShColors.Accent, RGB(20, 10, 40), 
    left; the accounts as square tiles, the picture filling each with the name on a band across it */
 static VOID PaintMetro8(PSURFACE s)
 {
-    if (!CustomBack(s)) SceneDrawBack(s, SCENE_METRO, SW, SH, Metro8Color() & 0xFFFFFF);
+    if (!CustomBack(s)) {                               /* ApexOS 2012: the lock screen's picture, dimmed, behind the accounts */
+        PSURFACE lp = LockPicture();
+        if (lp) { GdiCopySurface(s, lp, MakeRect(0, 0, SW, SH)); GdiFillRect(s, MakeRect(0, 0, SW, SH), ARGB(120, 0, 8, 24)); }
+        else SceneDrawBack(s, SCENE_METRO, SW, SH, Metro8Color() & 0xFFFFFF);
+    }
     GdiDrawImageScaled(s, Apxw.Logo ? Apxw.Logo : Apxw.Orb, MakeRect(40, 36, 36, 36), 255);
     FontDraw(s, Apxw.FontDisplay, 88, 64, "ApexOS 2012", RGB(255, 255, 255));
     if (Message) {
@@ -1288,7 +1301,7 @@ ULONG ShEffectiveExitStyle(VOID)
     case STYLE_METRO:   return EXIT_METRO10;
     case STYLE_LUNA:    return EXIT_XP;
     case STYLE_CLASSIC: return EXIT_CLASSIC;
-    default:            return EXIT_AERO;
+    default:            return EXIT_METRO8;     /* ApexOS 2012: the Metro update's, with Aero and Basic */
     }
 }
 

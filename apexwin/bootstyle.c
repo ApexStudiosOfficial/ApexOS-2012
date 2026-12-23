@@ -131,7 +131,7 @@ ULONG ShLoginScreenStyle(VOID)
     case STYLE_METRO: return ShLook == LOOK_METRO10 ? SCREEN_METRO10 : SCREEN_METRO8;
     case STYLE_LUNA: return SCREEN_XP;
     case STYLE_CLASSIC: return SCREEN_CLASSIC;
-    default: return SCREEN_AERO;
+    default: return SCREEN_METRO8;          /* ApexOS 2012: the Metro update's lock and sign-in screens, with Aero and Basic */
     }
 }
 

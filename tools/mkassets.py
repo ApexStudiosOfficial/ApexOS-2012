@@ -1709,8 +1709,8 @@ def _cover(im, w, h):
 
 
 # the themes' pictures (assets/wallpapers, at most 1920x1080) -> \SystemRoot\WEB\<NAME>.JPG and THUMB<n>.AIM
-THEME_WALLS = ['LUMEN', 'PEAKS', 'LEAVES', 'SKYLINE', 'DUNES', 'FLUENT', 'FLUENT', 'METROL', 'METROD',
-               'LUNAB', 'LUNAG', 'LUNAS', None, 'PETALS',     # in the order of ShThemes; None = Classic
+THEME_WALLS = ['LIGHT', 'FLATPEAK', 'FLATLEAF', 'FLATCITY', 'FLATDUNE', 'FLUENT', 'FLUENT', 'METROL', 'METROD',
+               'LUNAB', 'LUNAG', 'LUNAS', None, 'FLATPLAY',   # in the order of ShThemes; None = Classic
                '', '', '', '', '', '', '',                     # 15-21: Apex Plus's (on its disc)
                'METRO15L', 'METRO15D']                         # Milestone 29
 
@@ -1734,8 +1734,8 @@ def make_theme_wallpapers(web):
         arr = np.asarray(im).astype(np.float32) / 255
         save_apxi(np.concatenate([arr, np.ones((120, 160, 1), np.float32)], -1), out)
     # the boot screens' copy (a boot module, read before the picture codecs run): a BMP
-    _cover(Image.open(os.path.join(src, 'LUMEN.jpg')).convert('RGB'), 1024, 768).save(os.path.join(web, 'AURORA.BMP'), format='BMP')
-    for old in ('AURORA', 'MEADOW', 'LAGOON', 'SUNSET', 'MIDNIGHT', 'ECO', 'BLOOMD', 'BLOOML', 'METROL', 'METROD', 'LUNAB', 'LUNAG', 'LUNAS', 'CLASSIC'):
+    _cover(Image.open(os.path.join(src, 'LIGHT.jpg')).convert('RGB'), 1024, 768).save(os.path.join(web, 'AURORA.BMP'), format='BMP')
+    for old in ('AURORA', 'MEADOW', 'LAGOON', 'SUNSET', 'MIDNIGHT', 'ECO', 'LUMEN', 'PEAKS', 'LEAVES', 'SKYLINE', 'DUNES', 'PETALS', 'BLOOMD', 'BLOOML', 'METROL', 'METROD', 'LUNAB', 'LUNAG', 'LUNAS', 'CLASSIC'):
         for ext in ('.BMP', '.JPG'):
             if old == 'AURORA' and ext == '.BMP': continue      # the boot copy keeps its name (now ApexOS 2012's picture)
             q = os.path.join(web, old + ext)
@@ -1743,10 +1743,10 @@ def make_theme_wallpapers(web):
 
 
 def make_logon(path):
-    """ApexOS 2012's Welcome screen background (tools/mkwalls7.py: calmer sky blue, arcs of light low down)"""
+    """ApexOS 2012's lock and sign-in screen picture (tools/mkwalls8.py: a deep teal-blue folded into flat panes of light)"""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import mkwalls7
-    img = mkwalls7.logon()
+    import mkwalls8
+    img = np.asarray(mkwalls8.lock(), np.float32) / 255
     Image.fromarray((np.clip(img, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, quality=92, optimize=True)
 
 
@@ -2051,9 +2051,9 @@ def make_user_pictures(root):
 def make_sample_pictures(out, web):
     """Sample Pictures for Photos and Paint: the wallpapers as JPEG and PNG, and an animated GIF"""
     os.makedirs(out, exist_ok=True)
-    for src, dst, fmt in (('LUMEN.JPG', 'LUMEN.JPG', 'JPEG'), ('PEAKS.JPG', 'LAKE.JPG', 'JPEG'),
-                          ('LEAVES.JPG', 'LEAVES.PNG', 'PNG'), ('DUNES.JPG', 'DUNES.JPG', 'JPEG'),
-                          ('SKYLINE.JPG', 'CITY.JPG', 'JPEG'), ('PETALS.JPG', 'FLOWERS.PNG', 'PNG')):
+    for src, dst, fmt in (('LIGHT.JPG', 'LIGHT.JPG', 'JPEG'), ('FLATPEAK.JPG', 'PEAKS.JPG', 'JPEG'),
+                          ('FLATLEAF.JPG', 'LEAVES.PNG', 'PNG'), ('FLATDUNE.JPG', 'DUNES.JPG', 'JPEG'),
+                          ('FLATCITY.JPG', 'CITY.JPG', 'JPEG'), ('FLATPLAY.JPG', 'SHAPES.PNG', 'PNG')):
         p = os.path.join(web, src)
         if not os.path.exists(p): continue
         im = _cover(Image.open(p).convert('RGB'), 1024, 768)

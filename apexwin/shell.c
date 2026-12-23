@@ -92,20 +92,20 @@ APX_THEME ShThemes[SH_THEME_COUNT] = {
     /* ApexOS 2012's themes: ApexOS Basic first (the default: Aero's shapes, opaque, for any computer),
        then the six Aero themes - ApexOS 2012, Landscapes, Nature, Architecture, Scenes, Characters - and ApexOS Classic. Aero is offered only when the
        computer can show it (ShAeroCapable). Custom themes follow in the slots after them. */
-    { "ApexOS Basic", "Pale blue-grey windows and a black taskbar, for any computer", L"\\SystemRoot\\WEB\\LUMEN.JPG", L"\\SystemRoot\\WEB\\THUMB1.AIM",
+    { "ApexOS Basic", "Pale blue windows and a slate taskbar, for any computer", L"\\SystemRoot\\WEB\\LIGHT.JPG", L"\\SystemRoot\\WEB\\THUMB1.AIM",
       { 186, 204, 228 }, { 12, 14, 18 }, { 40, 120, 215 }, STYLE_AERO, FALSE, .Basic = TRUE },
-    { "ApexOS 2012", "Sky-blue glass, and ribbons of light across a deep blue", L"\\SystemRoot\\WEB\\LUMEN.JPG", L"\\SystemRoot\\WEB\\THUMB1.AIM",
-      { 96, 168, 232 }, { 8, 10, 14 }, { 40, 120, 215 }, STYLE_AERO, FALSE },
-    { "Landscapes", "Twilight glass, and mountains above a still lake at dawn", L"\\SystemRoot\\WEB\\PEAKS.JPG", L"\\SystemRoot\\WEB\\THUMB2.AIM",
-      { 120, 112, 176 }, { 8, 10, 14 }, { 104, 96, 190 }, STYLE_AERO, FALSE },
-    { "Nature", "Leaf-green glass, and leaves in soft sunlight", L"\\SystemRoot\\WEB\\LEAVES.JPG", L"\\SystemRoot\\WEB\\THUMB3.AIM",
+    { "ApexOS 2012", "Sky-blue glass, and threads of light across a bright blue", L"\\SystemRoot\\WEB\\LIGHT.JPG", L"\\SystemRoot\\WEB\\THUMB1.AIM",
+      { 64, 148, 230 }, { 8, 10, 14 }, { 40, 120, 215 }, STYLE_AERO, FALSE },
+    { "Landscapes", "Plum glass, and flat mountains under a banded dawn", L"\\SystemRoot\\WEB\\FLATPEAK.JPG", L"\\SystemRoot\\WEB\\THUMB2.AIM",
+      { 104, 78, 160 }, { 8, 10, 14 }, { 104, 96, 190 }, STYLE_AERO, FALSE },
+    { "Nature", "Leaf-green glass, and big flat leaves on spring green", L"\\SystemRoot\\WEB\\FLATLEAF.JPG", L"\\SystemRoot\\WEB\\THUMB3.AIM",
       { 72, 156, 64 }, { 8, 10, 14 }, { 64, 150, 60 }, STYLE_AERO, FALSE },
-    { "Architecture", "Violet glass, and glass towers against an evening sky", L"\\SystemRoot\\WEB\\SKYLINE.JPG", L"\\SystemRoot\\WEB\\THUMB4.AIM",
-      { 92, 76, 160 }, { 8, 10, 14 }, { 112, 82, 204 }, STYLE_AERO, FALSE },
-    { "Scenes", "Amber glass, and sand dunes under a warm sunset", L"\\SystemRoot\\WEB\\DUNES.JPG", L"\\SystemRoot\\WEB\\THUMB5.AIM",
+    { "Architecture", "Magenta glass, and a flat skyline at dusk", L"\\SystemRoot\\WEB\\FLATCITY.JPG", L"\\SystemRoot\\WEB\\THUMB4.AIM",
+      { 168, 40, 110 }, { 8, 10, 14 }, { 190, 40, 120 }, STYLE_AERO, FALSE },
+    { "Scenes", "Orange glass, and sunset dunes in flat bands", L"\\SystemRoot\\WEB\\FLATDUNE.JPG", L"\\SystemRoot\\WEB\\THUMB5.AIM",
       { 214, 132, 64 }, { 8, 10, 14 }, { 220, 110, 40 }, STYLE_AERO, FALSE },
-    { "Characters", "Pink glass, and bright flowers and bubbles", L"\\SystemRoot\\WEB\\PETALS.JPG", L"\\SystemRoot\\WEB\\THUMB14.AIM",
-      { 226, 84, 128 }, { 8, 10, 14 }, { 214, 60, 110 }, STYLE_AERO, FALSE },
+    { "Characters", "Teal glass, and bright shapes tumbling across teal", L"\\SystemRoot\\WEB\\FLATPLAY.JPG", L"\\SystemRoot\\WEB\\THUMB14.AIM",
+      { 0, 150, 150 }, { 8, 10, 14 }, { 0, 160, 160 }, STYLE_AERO, FALSE },
     { "ApexOS Classic", "Grey buttons and a blue title bar, as in earlier versions", NULL, L"\\SystemRoot\\WEB\\THUMB13.AIM",
       { 10, 36, 106 }, { 212, 208, 200 }, { 10, 36, 106 }, STYLE_CLASSIC, FALSE, .Background = 0xFF3A6EA5, .Look = LOOK_Y2K },
 };
@@ -2036,45 +2036,40 @@ VOID ShDrawCheckbox(PSURFACE s, LONG x, LONG y, BOOLEAN Checked, BOOLEAN IsHot)
     }
 }
 
+/* ApexOS 2012's Metro update: flat caption buttons - square, no gloss; Close a flat red, the others
+   clear until pointed at; thin white glyphs */
 static VOID DrawCaptionButton(PSURFACE s, RECT r, int Kind, BOOLEAN IsHot, BOOLEAN IsPressed, BOOLEAN Maximized)
 {
-    ULONG top, bottom;
-    if (Kind == 2) {                             /* close */
-        top = IsPressed ? RGB(170, 50, 30) : IsHot ? RGB(240, 120, 100) : RGB(222, 112, 94);
-        bottom = IsPressed ? RGB(130, 20, 10) : IsHot ? RGB(220, 40, 20) : RGB(196, 43, 28);
-    } else {
-        top = IsHot ? ARGB(160, 255, 255, 255) : ARGB(90, 255, 255, 255);
-        bottom = IsHot ? ARGB(110, 160, 220, 255) : ARGB(40, 255, 255, 255);
-        if (IsPressed) { top = ARGB(120, 120, 190, 240); bottom = ARGB(160, 60, 140, 220); }
-    }
-    GdiRoundRect(s, r, 3, top, bottom);
-    RECT gloss = { r.left + 1, r.top + 1, r.right - 1, r.top + (r.bottom - r.top) / 2 };
-    GdiRoundRect(s, gloss, 2, ARGB(110, 255, 255, 255), ARGB(30, 255, 255, 255));
-    GdiRoundFrame(s, r, 3, ARGB(200, 30, 40, 60));
+    if (Kind == 2) GdiFillRect(s, r, IsPressed ? RGB(153, 61, 61) : IsHot ? RGB(224, 67, 67) : RGB(199, 80, 80));
+    else if (IsHot || IsPressed) GdiFillRect(s, r, IsPressed ? ARGB(110, 255, 255, 255) : ARGB(70, 255, 255, 255));
+    ULONG ink = RGB(255, 255, 255), shade = ARGB(90, 0, 0, 0);
     LONG cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-    if (Kind == 1) {                             /* maximize / restore glyph */
-        ULONG shadow = ARGB(120, 0, 0, 0), white = RGB(255, 255, 255);
-        if (!Maximized) {
-            RECT g = MakeRect(cx - 5, cy - 4, 10, 8);
-            GdiRoundFrame(s, InflateRectR(g, 1), 0, shadow);
-            GdiFillRect(s, MakeRect(g.left, g.top, 10, 2), white);
-            GdiRoundFrame(s, g, 0, white);
-        } else {
-            RECT back = MakeRect(cx - 2, cy - 5, 8, 6), front = MakeRect(cx - 5, cy - 2, 8, 6);
-            GdiRoundFrame(s, InflateRectR(back, 1), 0, shadow);
-            GdiFillRect(s, MakeRect(back.left, back.top, 8, 2), white);
-            GdiRoundFrame(s, back, 0, white);
-            GdiFillRect(s, front, ARGB(160, 60, 80, 110));
-            GdiRoundFrame(s, InflateRectR(front, 1), 0, shadow);
-            GdiFillRect(s, MakeRect(front.left, front.top, 8, 2), white);
-            GdiRoundFrame(s, front, 0, white);
+    switch (Kind) {
+    case 0:                                      /* minimize: a short line */
+        GdiFillRect(s, MakeRect(cx - 5, cy + 3, 10, 1), shade);
+        GdiFillRect(s, MakeRect(cx - 5, cy + 2, 10, 1), ink);
+        break;
+    case 1:
+        if (!Maximized) {                        /* maximize: a box */
+            GdiRoundFrame(s, MakeRect(cx - 5, cy - 4, 10, 9), 0, shade);
+            GdiRoundFrame(s, MakeRect(cx - 5, cy - 5, 10, 9), 0, ink);
+        } else {                                 /* restore: two boxes */
+            GdiFillRect(s, MakeRect(cx - 3, cy - 6, 8, 1), ink);          /* the box behind: only its edges that show */
+            GdiFillRect(s, MakeRect(cx + 4, cy - 6, 1, 7), ink);
+            GdiFillRect(s, MakeRect(cx - 3, cy - 6, 1, 3), ink);
+            GdiFillRect(s, MakeRect(cx + 2, cy, 3, 1), ink);
+            GdiRoundFrame(s, MakeRect(cx - 6, cy - 3, 8, 7), 0, ink);       /* the box in front */
         }
-        return;
+        break;
+    default:                                     /* close: a thin cross */
+        for (LONG k = -4; k <= 4; k++) {
+            GdiFillRect(s, MakeRect(cx + k, cy + k, 1, 1), ink);
+            GdiFillRect(s, MakeRect(cx + k, cy - k, 1, 1), ink);
+            GdiFillRect(s, MakeRect(cx + k + 1, cy + k, 1, 1), ARGB(150, 255, 255, 255));
+            GdiFillRect(s, MakeRect(cx + k + 1, cy - k, 1, 1), ARGB(150, 255, 255, 255));
+        }
+        break;
     }
-    PCSTR glyph = Kind == 2 ? "\xC3\x97" : "\xE2\x80\x93";
-    LONG gw = FontMeasure(Apxw.FontUiBold, glyph);
-    FontDrawGlow(s, Apxw.FontUiBold, r.left + (r.right - r.left - gw) / 2, r.top + 14, glyph,
-                 RGB(255, 255, 255), ARGB(70, 0, 0, 0));
 }
 
 /* ------------------------------------------------------------ painting */

@@ -520,38 +520,53 @@ static VOID ToyBall(PSURFACE s, LONG x, LONG y, LONG d, ULONG Color)
     GdiRoundRect(s, MakeRect(x + d / 4, y + 2, d / 2, d / 3), d / 4, ARGB(150, 255, 255, 255), ARGB(30, 255, 255, 255));
 }
 
-/* ApexOS 2012's boot screen, like Vista's: black, a green bar of light running along a dark track, and
-   under it the copyright; the orb glows softly above (Vista's own boot screen had only the bar) */
+/* ApexOS 2012's boot screen, the Metro update's: black, the mark in the middle, and under it a ring
+   of five white dots chasing round - quick at the bottom of each turn, slow over the top, two turns
+   and a short rest - with the name low down */
+static VOID Metro2012Ring(PSURFACE s, LONG Cx, LONG Cy, LONG R, ULONG Ms)
+{
+    const ULONG period = 3300, move = 2700, lag = 120;
+    for (int i = 0; i < 5; i++) {
+        LONG t = (LONG)Ms - i * (LONG)lag;
+        if (t < 0) continue;
+        ULONG u = (ULONG)t % period;
+        if (u >= move) continue;
+        LONG a = (LONG)(u * 2048 / move);                     /* two turns, 1024 to a turn */
+        a += GdiSin(a * 2 + 512) * 90 / 4096;                 /* the swell and ease of each turn */
+        LONG x = Cx + GdiSin(a + 512) * R / 4096, y = Cy - GdiCos(a + 512) * R / 4096;
+        GdiRoundRect(s, MakeRect(x - 3, y - 3, 6, 6), 3, RGB(255, 255, 255), RGB(255, 255, 255));
+    }
+}
+
 static VOID VistaSplash(VOID)
 {
     PSURFACE s = Apxw.Back;
     LONG W = Apxw.Width, H = Apxw.Height;
     RECT full = { 0, 0, W, H };
     GdiFillRect(s, full, RGB(0, 0, 0));
-    PAPXIMAGE orb = Apxw.OrbBig ? Apxw.OrbBig : Apxw.Logo;
-    if (orb) {
-        GdiSoftGlow(s, W / 2, H / 2 - 70, 90, ARGB(60, 60, 140, 255));
-        GdiDrawImageScaled(s, orb, MakeRect(W / 2 - 48, H / 2 - 118, 96, 96), 255);
-    }
-    PCSTR copy = "Copyright (C) ApexSoft";
-    FontDraw(s, Apxw.FontSmall, W / 2 - FontMeasure(Apxw.FontSmall, copy) / 2, H - 40, copy, RGB(150, 150, 150));
+    PAPXIMAGE mark = Apxw.Logo ? Apxw.Logo : Apxw.OrbBig;
+    LONG logo = 112, cy = H / 2 - 70;
+    if (mark) GdiDrawImageScaled(s, mark, MakeRect(W / 2 - logo / 2, cy - logo / 2, logo, logo), 255);
+    PCSTR name = "ApexOS 2012";
+    FontDraw(s, Apxw.FontUi, W / 2 - FontMeasure(Apxw.FontUi, name) / 2, H - 48, name, RGB(150, 150, 150));
     ApxwPresent(s, full);
-    RECT bar = MakeRect(W / 2 - 100, H / 2 + 40, 200, 14);
+    LONG rr = 18, rcy = cy + logo / 2 + 90;
+    RECT ring = MakeRect(W / 2 - rr - 8, rcy - rr - 8, 2 * rr + 16, 2 * rr + 16);
+    ULONGLONG start = KeQueryTickCount();
     ULONG frame = 0;
     while (SplashRunning) {
-        GdiFillRect(s, InflateRectR(bar, 2), RGB(0, 0, 0));
-        GdiRoundRect(s, bar, 3, RGB(28, 28, 28), RGB(12, 12, 12));
-        GdiRoundFrame(s, bar, 3, RGB(70, 70, 70));
-        /* three green blocks, gliding left to right and round again */
-        RECT clip = s->Clip, in = InflateRectR(bar, -2);
-        GdiSetClip(s, &in);
-        LONG span = bar.right - bar.left + 60, x0 = bar.left - 40 + (LONG)((frame * 4) % (ULONG)span);
-        for (int k = 0; k < 3; k++) {
-            RECT b = MakeRect(x0 + k * 12, in.top, 9, in.bottom - in.top);
-            GdiGradientRect(s, b, RGB(150, 240, 110), RGB(40, 160, 30));
+        if (DisplayTakenOver || (frame && frame % 45 == 0)) { DisplayTakenOver = FALSE; GdiSetClip(s, NULL); ApxwPresent(s, full); }
+        GdiFillRect(s, ring, RGB(0, 0, 0));
+        Metro2012Ring(s, W / 2, rcy, rr, (ULONG)(KeQueryTickCount() - start));
+        ApxwPresent(s, ring);
+        if (SplashNote[0]) {
+            RECT note = MakeRect(0, ring.bottom + 30, W, 30);
+            GdiFillRect(s, note, RGB(0, 0, 0));
+            CHAR t[96];
+            strcpy(t, SplashNote);
+            FontDraw(s, Apxw.FontUi, W / 2 - FontMeasure(Apxw.FontUi, t) / 2, note.top + 18, t, RGB(200, 200, 200));
+            ApxwPresent(s, note);
         }
-        GdiSetClip(s, &clip);
-        ApxwPresent(s, InflateRectR(bar, 2));
         frame++;
         KeSleepMs(30);
     }
@@ -645,7 +660,7 @@ static PAPXFONT BigFont(LONG Px, BOOLEAN Bold)
 
 /*
  * The boot screens of Milestone 39 (scenes.c has the looks), each ApexOS's own:
- *   Aero        the mark in a glass sphere over Glasswater, its name, a comet gliding along a capsule
+ *   Aero        ApexOS 2012: black, the mark, and a Metro ring of dots chasing round under it
  *   Fluent      the mark inside a rounded square that a light keeps tracing, over the Bloom
  *   Metro       on the flat striped colour: the mark and the name on the left, squares lighting in turn
  *   Metro 2015  the mark among the panes of light, a beam running along a line under it
@@ -675,20 +690,28 @@ static RECT SceneSplashDraw(PSURFACE s, ULONG Style, ULONG Ms)
     _snprintf(full, sizeof(full), "ApexOS 2012%s%s", SplashEdition ? " " : "", SplashEdition ? SplashEdition : "");
     switch (Style) {
     case BS_AERO: {
-        SceneDrawBack(s, SCENE_AERO, W, H, 0);
-        LONG cy = H / 2 - 80, r = 62;
-        ULONG pulse = (ULONG)((GdiSin((LONG)(Ms % 3000) * 1024 / 3000) + 4096) * 255 / 8192);
-        SceneAeroSphere(s, cx, cy, r, mark, in, pulse);
-        LONG nw = FontMeasure(Apxw.FontDisplay, "ApexOS 2012");
-        FontDrawGlow(s, Apxw.FontDisplay, cx - nw / 2, cy + r + 52, "ApexOS 2012", ARGB(in, 240, 250, 255), ARGB(in / 2, 30, 160, 220));
-        if (SplashEdition) {
-            LONG ew = FontMeasure(Apxw.FontUi, SplashEdition);
-            FontDraw(s, Apxw.FontUi, cx - ew / 2, cy + r + 76, SplashEdition, ARGB(in, 150, 220, 235));
+        /* ApexOS 2012: the Metro update's boot screen - black, the mark in the middle, a ring of five dots
+           chasing round under it (quick at the bottom of each turn, slow at the top), the name below */
+        GdiFillRect(s, MakeRect(0, 0, W, H), RGB(0, 0, 0));
+        LONG cy = H / 2 - 70, logo = 112;
+        if (mark) GdiDrawImageScaled(s, mark, MakeRect(cx - logo / 2, cy - logo / 2, logo, logo), in);
+        LONG rcx = cx, rcy = cy + logo / 2 + 90, rr = 18;
+        const ULONG period = 3300, move = 2700, lag = 120;
+        for (int i = 0; i < 5; i++) {
+            LONG t = (LONG)Ms - 400 - i * (LONG)lag;
+            if (t < 0) continue;
+            ULONG u = (ULONG)t % period;
+            if (u >= move) continue;                                  /* a short rest between turns */
+            /* two turns per run; the speed swells and eases with the turn, so the dots bunch and spread */
+            LONG a = (LONG)(u * 2048 / move);
+            a += GdiSin(a * 2 + 512) * 90 / 4096;
+            LONG x = rcx + GdiSin(a + 512) * rr / 4096, y = rcy - GdiCos(a + 512) * rr / 4096;
+            GdiRoundRect(s, MakeRect(x - 3, y - 3, 6, 6), 3, RGB(255, 255, 255), RGB(255, 255, 255));
         }
-        RECT track = MakeRect(cx - 130, cy + r + 104, 260, 10);
-        if (Ms > 500) SceneAeroComet(s, track, Ms - 500);
-        NoteLine(s, W, track.bottom + 40, RGB(190, 225, 240));
-        return MakeRect(0, cy - 2 * r - 40, W, track.bottom + 60 - (cy - 2 * r - 40));
+        LONG nw = FontMeasure(Apxw.FontUi, full);
+        FontDraw(s, Apxw.FontUi, cx - nw / 2, H - 48, full, ARGB(in, 160, 160, 160));
+        NoteLine(s, W, rcy + rr + 56, RGB(200, 200, 200));
+        return MakeRect(rcx - rr - 12, rcy - rr - 12, 2 * rr + 24, 2 * rr + 24);
     }
     case BS_FLUENT: {
         SceneDrawBack(s, SCENE_FLUENT, W, H, 0);
@@ -950,7 +973,7 @@ static VOID SplashThread(PVOID Context)
     UNREFERENCED_PARAMETER(Context);
     DbgPrint("Boot: boot screen Vista\n");
     SplashEdition = NULL;                   /* (one product, no edition under the name) */
-    VistaSplash();                          /* ApexOS 2012's one boot screen: Vista's */
+    VistaSplash();                          /* ApexOS 2012's one boot screen: the Metro ring */
     (void)XpSplash;
     if (!ShSetupMode || !ShSetup16) ShDepthOverride = 0;     /* the desktop in its own depth (the boot screen was in 16 colours) */
     KeSetEvent(&SplashStopped, 0, FALSE);

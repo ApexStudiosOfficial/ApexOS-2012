@@ -503,7 +503,12 @@ VOID StyDrawFrame(PSURFACE s, PSHWINDOW w, BOOLEAN Active, LONG Right)
             glow = TRUE;
             break;
         }
-        GdiGlass(s, Apxw.WallBlur, r, max ? 0 : 8, Active ? ShColors.GlassActive : ShColors.GlassInactive, Active ? 255 : 170);
+        /* ApexOS 2012's Metro update: the same glass, but square, with a crisp one-pixel edge */
+        GdiGlass(s, Apxw.WallBlur, r, max || !Aqua() ? 0 : 8, Active ? ShColors.GlassActive : ShColors.GlassInactive, Active ? 255 : 170);
+        if (!Aqua() && !max) {
+            GdiRoundFrame(s, r, 0, Active ? ARGB(170, 0, 0, 0) : ARGB(110, 0, 0, 0));
+            GdiRoundFrame(s, InflateRectR(r, -1), 0, ARGB(Active ? 70 : 40, 255, 255, 255));
+        }
         if (Aqua()) {                                                    /* pinstripes and a gel shine over the title */
             RECT bar = { r.left + 2, r.top + 2, r.right - 2, r.top + TITLE_H - 2 }, clip2;
             if (IntersectRect(&clip2, &clip, &bar)) {
@@ -565,7 +570,7 @@ BOOLEAN StyCentered(VOID) { return ShStyle == STYLE_FLUENT; }
 BOOLEAN StyIconButtons(VOID) { return ShStyle == STYLE_FLUENT; }
 
 /* the thin Aero taskbar: Vista's orb, bigger than the bar and standing out over its top edge (Milestone 25) */
-BOOLEAN StyOrbOverhangs(VOID) { return ShStyle == STYLE_AERO && ShTaskbar.Small; }
+BOOLEAN StyOrbOverhangs(VOID) { return ShStyle == STYLE_AERO && ShTaskbar.Small && (Aqua() || Liquid()); }   /* (ApexOS 2012's flat button stays in the bar) */
 
 LONG StyStartWidth(LONG TbH)
 {
@@ -624,11 +629,13 @@ VOID StyDrawTaskbar(PSURFACE s, RECT tb, BOOLEAN Top)
             break;
         }
         GdiGlass(s, Apxw.WallBlur, InflateRectR(tb, 1), 0, ShColors.Taskbar, 150);
-        if (Aqua()) for (LONG y = tb.top + 1; y < tb.bottom; y += 2) GdiFillRect(s, MakeRect(tb.left, y, tb.right - tb.left, 1), ARGB(18, 255, 255, 255));
-        LONG h = tb.bottom - tb.top, half = h / 2;
-        GdiGradientRect(s, MakeRect(tb.left, tb.top, tb.right - tb.left, half), ARGB(58, 255, 255, 255), ARGB(14, 255, 255, 255));
-        GdiGradientRect(s, MakeRect(tb.left, tb.top + half, tb.right - tb.left, h - half), ARGB(0, 0, 0, 0), ARGB(46, 0, 6, 16));
-        GdiFillRect(s, MakeRect(0, edge, tb.right, 1), ARGB(130, 255, 255, 255));
+        if (Aqua()) {
+            for (LONG y = tb.top + 1; y < tb.bottom; y += 2) GdiFillRect(s, MakeRect(tb.left, y, tb.right - tb.left, 1), ARGB(18, 255, 255, 255));
+            LONG h = tb.bottom - tb.top, half = h / 2;
+            GdiGradientRect(s, MakeRect(tb.left, tb.top, tb.right - tb.left, half), ARGB(58, 255, 255, 255), ARGB(14, 255, 255, 255));
+            GdiGradientRect(s, MakeRect(tb.left, tb.top + half, tb.right - tb.left, h - half), ARGB(0, 0, 0, 0), ARGB(46, 0, 6, 16));
+        } else GdiFillRect(s, tb, ARGB(26, 0, 8, 20));          /* ApexOS 2012: flat glass - no gloss, no shading */
+        GdiFillRect(s, MakeRect(0, edge, tb.right, 1), ARGB(110, 255, 255, 255));
         GdiFillRect(s, MakeRect(0, Top ? edge - 1 : edge + 1, tb.right, 1), ARGB(70, 0, 10, 24));
         break;
     }
@@ -735,6 +742,12 @@ VOID StyDrawTaskItem(PSURFACE s, RECT b, PAPXIMAGE Icon, PCSTR Title, BOOLEAN Ac
         StyBevel(s, b, !Active);
         break;
     default: {
+        if (!Aqua()) {                                   /* ApexOS 2012: flat squares of light, the active one underlined in the accent */
+            if (Active || Hot || Count > 0) GdiFillRect(s, b, ARGB(Active ? 70 : Hot ? 50 : 22, 255, 255, 255));
+            if (Active) GdiFillRect(s, MakeRect(b.left, b.bottom - 3, b.right - b.left, 3), ShColors.Accent | 0xFF000000);
+            else if (Count > 0) GdiFillRect(s, MakeRect(b.left + 4, b.bottom - 2, b.right - b.left - 8, 2), ARGB(Hot ? 220 : 150, 255, 255, 255));
+            break;
+        }
         ULONG a0 = Active ? 90 : Hot ? 80 : 45, a1 = Active ? 40 : Hot ? 35 : 12;
         GdiRoundRect(s, b, 3, ARGB(a0, 255, 255, 255), ARGB(a1, 200, 230, 255));
         /* Windows 7's colour hot-track: a glow in the accent colour rising from the bottom */
@@ -880,6 +893,14 @@ VOID StyDrawStart(PSURFACE s, RECT r, BOOLEAN Hot, BOOLEAN Open)
         return;
     }
     default: {
+        if (!Aqua() && !Liquid()) {
+            /* ApexOS 2012: no orb - a flat square button with the white logo, lit in the accent when open */
+            if (Open) GdiFillRect(s, r, ShColors.Accent | 0xFF000000);
+            else if (Hot) GdiFillRect(s, r, ARGB(60, 255, 255, 255));
+            LONG isz = MIN(h - 14, 24);
+            GdiDrawImageScaled(s, Logo(LG_METRO), MakeRect((r.left + r.right - isz) / 2, (r.top + r.bottom - isz) / 2, isz, isz), 255);
+            return;
+        }
         /* Aero: a halo behind the orb that brightens when you point at it; open, it glows warmer */
         LONG cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
         ULONG acc = ShColors.Accent & 0xFFFFFF;
@@ -982,10 +1003,11 @@ VOID StyDrawStartMenu(PSURFACE s, RECT m, RECT Left)
         GdiFillRect(s, MakeRect(m.left + 28, Left.bottom + 2, m.right - m.left - 34, 1), RGB(255, 255, 255));
         break;
     default:
-        PlusGlass(s, m, 7, ShColors.MenuGlass, 200);
+        PlusGlass(s, m, Aqua() ? 7 : 0, ShColors.MenuGlass, 200);
         if (Aqua()) for (LONG y = m.top + 2; y < Left.top - 2; y += 2) GdiFillRect(s, MakeRect(m.left + 2, y, m.right - m.left - 4, 1), ARGB(22, 255, 255, 255));
-        GdiRoundRect(s, Left, 3, RGB(255, 255, 255), RGB(243, 247, 251));
-        GdiRoundFrame(s, InflateRectR(Left, 1), 4, ARGB(140, 20, 40, 60));
+        if (Aqua()) GdiRoundRect(s, Left, 3, RGB(255, 255, 255), RGB(243, 247, 251));
+        else GdiFillRect(s, Left, RGB(255, 255, 255));                    /* ApexOS 2012: flat white, square */
+        GdiRoundFrame(s, InflateRectR(Left, 1), Aqua() ? 4 : 0, ARGB(140, 20, 40, 60));
         break;
     }
 }
@@ -1044,9 +1066,9 @@ VOID StyDrawPopup(PSURFACE s, RECT R)
     default:
         for (LONG i = 5; i >= 1; i--)
             GdiRoundRect(s, (RECT){ R.left - i + 2, R.top - i + 3, R.right + i + 2, R.bottom + i + 3 }, i + 2, ARGB(9, 0, 0, 0), ARGB(12, 0, 0, 0));
-        GdiGradientRect(s, R, RGB(250, 251, 252), RGB(240, 242, 245));
+        GdiFillRect(s, R, RGB(250, 251, 252));                                  /* ApexOS 2012: flat */
         GdiFillRect(s, MakeRect(R.left + 28, R.top + 2, 1, R.bottom - R.top - 4), RGB(226, 227, 227));
-        GdiRoundFrame(s, R, 2, RGB(151, 151, 151));
+        GdiRoundFrame(s, R, 0, RGB(151, 151, 151));
         break;
     }
 }
