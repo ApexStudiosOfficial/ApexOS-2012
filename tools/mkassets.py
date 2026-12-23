@@ -2175,8 +2175,7 @@ def main():
     # Apex Thundershock's start page header (tools/mkstartpage.py, drawn for ApexOS 2012)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import mkstartpage
-    _ts = mkstartpage.aero2008() if '2011' == '2008' else mkstartpage.metro2011()
-    Image.fromarray((np.clip(_ts, 0, 1) * 255 + 0.5).astype(np.uint8)).save(p('APEX', 'WEB', 'TSHOME.JPG'), quality=88, optimize=True)
+    mkstartpage.metro2012(os.path.join(root, 'APEX', 'WEB'))      # ApexOS 2012: Windows 8-style Metro - the header band and the tiles' icons
     make_resize_cursors(os.path.join(root, 'APEX', 'CURSORS'))
     make_startup(p('APEX', 'MEDIA', 'STARTUP.WAV'))         # ApexOS Original's (the boot module's), stored at 22.05 kHz
     import mkschemes
