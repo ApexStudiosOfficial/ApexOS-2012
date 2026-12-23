@@ -1,0 +1,33 @@
+ApexOS 2012 product keys
+========================
+
+ApexOS 2012 comes on one disc; the product key picks the edition, like Windows 8's.
+Make more with tools/mkkeys.py product "ApexOS 2012 <edition>" [count].
+
+  Home Basic     the essentials, in ApexOS Basic: no Aero glass.
+  Home Premium   Aero and its six themes, Apex Media Center, the premium games.
+  Professional   Aero, Administrative Tools, Backup, Remote Desktop, Apex Office.
+  Ultimate       everything: Aero, Media Center, Apex Office, Apex Games and Apex DreamScene.
+
+Every edition installs in ApexOS Basic. Personalization offers the Aero themes once the
+computer is found able to run them (1 GB of memory, a 64 MB or 3D graphics adapter, 32-bit colour).
+
+Home Basic
+  7RJ9G-HFTPQ-MF336-4K3PG-C8TVX
+  TVFCC-BCB99-28FYG-VV2FX-WFC7W
+  7QCRK-Q68QC-JT43G-K87HR-DWC7Y
+
+Home Premium
+  JP36K-PQVMB-64W9D-3C6P9-Q8F97
+  GCB8T-GY7W7-YHP8X-PTFDW-26YGH
+  439XG-MYPRR-VJB8J-HF44B-FF9X7
+
+Professional
+  72P7M-TTMT7-8QFKB-89G8Q-3W4GH
+  FW98B-QG2BQ-8PTR8-MRHHT-MBQ84
+  J9M9D-9FMDT-W6YKC-KBQVP-DYB33
+
+Ultimate
+  XKP33-V3DMM-73DKK-24XY7-PGGBV
+  2GHM3-RY6QM-YMJTH-C4RQV-TGYMF
+  THF47-X4HRK-4XH8W-QFTTM-6BGKM
