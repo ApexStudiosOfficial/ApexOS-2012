@@ -789,6 +789,7 @@ enum { ED_NONE = -1, ED_HOME, ED_PROFESSIONAL, ED_WORKSTATION, ED_SERVER, ED_MED
        ED_ENTERPRISE, ED_BUSINESS, ED_EMBEDDED /* Milestone 38 */, ED_STUDENT, ED_EDUCATOR /* Milestone 39 */, ED_COUNT };
 enum { ARCH_X86, ARCH_X64, ARCH_LEGACY = -1 };
 extern const PCSTR ShEditionNames[ED_COUNT];
+BOOLEAN ShGenericProductKey(int Edition, PCHAR Out);   /* prodkey.c: the edition's generic key ("I don't have a product key") */
 extern const PCSTR ShArchNames[2];           /* "x86", "x86-64" */
 extern BOOLEAN ShServerDisc;                 /* booted from (or installed from) the ApexOS Server disc */
 extern int ShDiscEdition, ShDiscArch;        /* the disc's \APEX\EDITION.INI (ED_NONE: a disc without one) */

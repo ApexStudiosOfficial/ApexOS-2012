@@ -741,6 +741,25 @@ static VOID Spinner(PSURFACE s, LONG Cx, LONG Cy, LONG R, LONG Dot, ULONG Ink)
 static RECT Body(RECT c) { return (RECT){ c.left + 36, c.top + 108, c.right - 36, c.bottom - 64 }; }
 static RECT Btn(RECT c, int i) { return MakeRect(c.right - 112 - i * 100, c.bottom - 42, 92, 28); }   /* 0: the right one */
 static RECT KeyBox(RECT c) { RECT b = Body(c); return MakeRect(b.left, b.top + 52, 330, 28); }
+static RECT NoKeyLink(RECT c) { RECT b = Body(c); return MakeRect(b.left, b.bottom - 26, 230, 20); }
+/* "I don't have a product key": ApexOS needs no activation (it's free to use), so Setup types the generic key
+   for the edition this PC has (or the disc's, or the fullest) */
+static VOID GenericKey(VOID)
+{
+    ULONG e = ARRAYSIZE(Salts) - 1;
+    for (ULONG i = 0; i < ARRAYSIZE(Salts); i++)
+        if (!_stricmp(Salts[i].Edition, DiscEdition[0] ? DiscEdition : InstalledEdition)) e = i;
+    CHAR k[32];
+    for (int i = 0; i < 20; i++) k[i] = KeyAlpha[(i * 7 + e * 5 + 3) % 24];
+    ULONG h = 0x811C9DC5;
+    for (PCSTR q = Salts[e].Salt; *q; q++) { h ^= (UCHAR)*q; h *= 0x01000193; }
+    for (int i = 0; i < 20; i++) { h ^= (UCHAR)k[i]; h *= 0x01000193; }
+    h %= 24u * 24 * 24 * 24 * 24;
+    for (int i = 24; i >= 20; i--) { k[i] = KeyAlpha[h % 24]; h /= 24; }
+    k[25] = 0;
+    ShEditSet(&KeyEdit, k, FALSE);
+    KeyMsg[0] = 0;
+}
 static RECT LicBox(RECT c) { RECT b = Body(c); return MakeRect(b.left, b.top, b.right - b.left, b.bottom - b.top - 10); }
 static RECT KeepRow(RECT c, int i) { RECT b = Body(c); return MakeRect(b.left, b.top + 30 + i * 62, b.right - b.left, 54); }
 static RECT ChangeLink(RECT c) { RECT b = Body(c); return MakeRect(b.left, b.top + 150, 170, 20); }
@@ -799,6 +818,12 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
         FontDraw(s, Apxw.FontSmall, b.left, b.top + 100, "The product key looks like this: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX", DIM);
         FontDraw(s, Apxw.FontSmall, b.left, b.top + 118, "Dashes will be added automatically.", DIM);
         if (KeyMsg[0]) Wrapped(s, Apxw.FontUi, b.left, b.top + 150, mw, KeyMsg, RGB(200, 30, 30));
+        {
+            RECT l = NoKeyLink(c);
+            BOOLEAN h = w->Hot == 42;
+            LONG lw = FontDraw(s, Apxw.FontUi, l.left, l.top + 14, "I don't have a product key", h ? RGB(51, 153, 255) : RGB(0, 102, 204));
+            if (h) GdiFillRect(s, MakeRect(l.left, l.top + 16, lw, 1), RGB(51, 153, 255));
+        }
         break;
     case PG_LICENSE: {
         RECT l = LicBox(c);
@@ -862,7 +887,7 @@ static int HitTest(PSHWINDOW w, LONG x, LONG y, RECT c)
     if (PtInRect(&r, x, y) && (Pg == PG_KEY || Pg == PG_LICENSE || Pg == PG_KEEP || Pg == PG_RECAP)) return EL_BACK;
     if (Pg == PG_KEEP) for (int i = 0; i < 3; i++) { r = KeepRow(c, i); if (PtInRect(&r, x, y)) return 30 + i; }
     if (Pg == PG_RECAP) { r = ChangeLink(c); if (PtInRect(&r, x, y)) return 34; }
-    if (Pg == PG_KEY) { r = KeyBox(c); if (PtInRect(&r, x, y)) return 41; }
+    if (Pg == PG_KEY) { r = KeyBox(c); if (PtInRect(&r, x, y)) return 41; r = NoKeyLink(c); if (PtInRect(&r, x, y)) return 42; }
     return 0;
 }
 
@@ -995,6 +1020,7 @@ static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
     switch (id) {
     case 30: case 31: case 32: KeepSel = id - 30; break;
     case 34: Go(PG_KEEP); return;
+    case 42: GenericKey(); Next_(); return;           /* "I don't have a product key" */
     case EL_NEXT: Next_(); return;
     case EL_BACK: Back_(); return;
     case EL_CANCEL: {

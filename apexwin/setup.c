@@ -55,7 +55,8 @@ enum {
     E_REFRESH, E_DELETE, E_FORMAT, E_NEW, E_SIZE, E_APPLY, E_CANCELNEW, E_USER, E_PW, E_PW2, E_PC,
     E_REP_STARTUP, E_REP_CMD, E_REP_DISK, E_REP_RESTART, E_TABLE, E_NETLOC, E_NETLOC2, E_NETLOC3, E_NETRETRY,
     E_ICON_OFFICE, E_ICON_GAMES, E_FS_FAT32, E_FS_EXFAT, E_FS_NTFS, E_CANCEL,
-    E_OWNER, E_ORG, E_DATE, E_TIME, E_ZONE, E_LOCALE, E_NETTYP, E_NETCUS, E_WGNO, E_WGYES, E_WGNAME,
+    E_OWNER, E_ORG, E_DATE, E_TIME, E_ZONE, E_LOCALE, E_NETTYP, E_NETCUS, E_WGNO, E_WGYES, E_WGNAME, E_NOKEY,
+    E_EDPICK = EL_FIRST + 90,               /* "I don't have a product key": the editions (up to 8) */
     E_ROW = EL_FIRST + 100, E_FEAT = EL_FIRST + 140, E_PIC = EL_FIRST + 160, E_THEME = EL_FIRST + 180,
     E_WALL = EL_FIRST + 240,                /* after E_THEME's SH_THEME_COUNT */
 };
@@ -1813,6 +1814,26 @@ static RECT InstallNowRect(RECT c) { return MakeRect((c.left + c.right) / 2 - 11
 static RECT RepairRect(RECT c) { return MakeRect(c.left + 24, c.bottom - 62, 220, 18); }
 static RECT TryRect(RECT c) { return MakeRect(c.left + 24, c.bottom - 38, 260, 18); }
 static RECT KeyRect(RECT c) { RECT r = ContentRect(c); return MakeRect(r.left + 96, r.top + 76, 270, 26); }
+/* "I don't have a product key" (ApexOS needs no activation: it's free to use): pick an edition instead,
+   and Setup uses that edition's generic key */
+static BOOLEAN NoKeyMode;
+static int NoKeyPick = -1;
+static const int NoKeyAll[] = { ED_HOME, ED_MEDIACENTER, ED_PROFESSIONAL, ED_ULTIMATE };
+static int NoKeyCount(VOID) { return ShDiscEdition != ED_NONE ? 1 : (int)ARRAYSIZE(NoKeyAll); }
+static int NoKeyEdition(int i) { return ShDiscEdition != ED_NONE ? ShDiscEdition : NoKeyAll[i]; }
+static RECT NoKeyRect(RECT c) { RECT r = ContentRect(c); return MakeRect(r.left, r.top + 196, 240, 20); }
+static RECT EdPickRect(RECT c, int i) { RECT r = ContentRect(c); return MakeRect(r.left, r.top + 54 + i * 30, 380, 26); }
+static VOID NoKeyChoose(int i)
+{
+    CHAR k[32];
+    NoKeyPick = i;
+    if (ShGenericProductKey(NoKeyEdition(i), k)) {
+        strcpy(KeyRaw, k);
+        KeyEdition = ShCheckProductKey(KeyRaw);
+        KeyFoundEdition = KeyEdition;
+        KeyWrongDisc = FALSE;
+    }
+}
 static RECT LicRect(RECT c) { RECT r = ContentRect(c); return MakeRect(r.left, r.top + 4, r.right - r.left, r.bottom - r.top - 32); }
 static RECT AcceptRect(RECT c) { RECT r = ContentRect(c); return MakeRect(r.left, r.bottom - 22, 240, 20); }
 static RECT TypeRect(RECT c, int i) { RECT r = ContentRect(c); return MakeRect(r.left, r.top + 26 + i * 100, r.right - r.left, 94); }
@@ -2230,7 +2251,7 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
     HeadTitle = NULL;
     if (Page == PG_WELCOME && !FirstBoot && !ShSetup16) {   /* ApexOS 2012: Vista's first page */
         GdiGradientRect(s, c, RGB(255, 255, 255), RGB(232, 240, 250));
-        PAPXIMAGE orb = Apxw.OrbBig ? Apxw.OrbBig : SETUP_LOGO;
+        PAPXIMAGE orb = Apxw.Logo ? Apxw.Logo : SETUP_LOGO;    /* the A for this version's Setup */
         LONG cx = (c.left + c.right) / 2;
         if (orb) GdiDrawImageScaled(s, orb, MakeRect(cx - 120, c.top + 70, 72, 72), 255);
         FontDraw(s, Apxw.FontDisplay, cx - 36, c.top + 102, "ApexOS", RGB(60, 70, 90));
@@ -2368,6 +2389,31 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
         break;
     }
     case PG_KEY: {
+        if (NoKeyMode) {
+            Title(s, r, "Select the edition you want to install");
+            Wrapped(s, Apxw.FontUi, r.left, r.top + 16, mw, "ApexOS 2012 doesn't need activating: every edition is free to use. Pick one.", TEXT);
+            for (int i = 0; i < NoKeyCount(); i++) {
+                RECT e = EdPickRect(c, i);
+                BOOLEAN on = i == NoKeyPick;
+                if (on) { GdiFillRect(s, e, RGB(204, 232, 255)); GdiRoundFrame(s, e, 2, RGB(153, 209, 255)); }
+                else if (w->Hot == E_EDPICK + i) GdiFillRect(s, e, RGB(229, 243, 255));
+                Radio(s, e.left + 8, e.top + 7, on, TRUE);
+                CHAR en[64];
+                _snprintf(en, sizeof(en), "ApexOS 2012 %s", ShEditionNames[NoKeyEdition(i)]);
+                FontDraw(s, on ? Apxw.FontUiBold : Apxw.FontUi, e.left + 30, e.top + 18, en, TEXT);
+            }
+            RECT l = NoKeyRect(c);
+            BOOLEAN h = w->Hot == E_NOKEY;
+            LONG lw = FontDraw(s, Apxw.FontUi, l.left, l.top + 14, "I have a product key", h ? RGB(51, 153, 255) : RGB(0, 102, 204));
+            if (h) GdiFillRect(s, MakeRect(l.left, l.top + 16, lw, 1), RGB(51, 153, 255));
+            break;
+        }
+        {
+            RECT l = NoKeyRect(c);
+            BOOLEAN h = w->Hot == E_NOKEY;
+            LONG lw = FontDraw(s, Apxw.FontUi, l.left, l.top + 14, "I don't have a product key", h ? RGB(51, 153, 255) : RGB(0, 102, 204));
+            if (h) GdiFillRect(s, MakeRect(l.left, l.top + 16, lw, 1), RGB(51, 153, 255));
+        }
         Title(s, r, "Type your product key for activation");
         Wrapped(s, Apxw.FontUi, r.left, r.top + 16, mw,
                 "Type the 25-character product key that came with ApexOS 2012. It looks like this: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX "
@@ -2806,7 +2852,7 @@ static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
         }
         if (!ShSetup16) {                           /* ApexOS 2012: Vista's pages - no strip, the question in big blue words */
             static PCSTR vt;
-            vt = Page == PG_KEY ? "Type your product key for activation" : Page == PG_LICENSE ? "Please read the license terms"
+            vt = Page == PG_KEY ? (NoKeyMode ? "Select the edition you want to install" : "Type your product key for activation") : Page == PG_LICENSE ? "Please read the license terms"
                : Page == PG_TYPE ? "Which type of installation do you want?" : Page == PG_DISK && !DiskUtilityOnly ? "Where do you want to install ApexOS 2012?"
                : Page == PG_INSTALL ? (Upgrade ? "Upgrading ApexOS 2012..." : "Installing ApexOS 2012...") : Page == PG_REPAIR ? "System Recovery Options"
                : HeadTitle;
@@ -2889,7 +2935,9 @@ static int HitTest(PSHWINDOW w, LONG x, LONG y, RECT c)
         HIT(RepairRect(c), E_REPAIR);
         HIT(TryRect(c), E_TRY);
         break;
-    case PG_KEY: HIT(KeyRect(c), E_KEY); break;
+    case PG_KEY:
+        if (NoKeyMode) { for (int i = 0; i < NoKeyCount(); i++) HIT(EdPickRect(c, i), E_EDPICK + i); HIT(NoKeyRect(c), E_NOKEY); break; }
+        HIT(KeyRect(c), E_KEY); HIT(NoKeyRect(c), E_NOKEY); break;
     case PG_REGION: HIT(LocaleRect(c), E_LOCALE); break;
     case PG_NAME: HIT(GField(c, 0), E_OWNER); HIT(GField(c, 1), E_ORG); break;
     case PG_COMPUTER: HIT(GField(c, 0), E_PC); HIT(GField(c, 3), E_PW); HIT(GField(c, 4), E_PW2); break;
@@ -3221,6 +3269,13 @@ static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
         if (Dbl || !ShSetup16) Next();             /* ApexOS 2012: a button and two links, each does it at once */
     }
     else if (id == E_KEY) Focus = E_KEY;
+    else if (id == E_NOKEY) {
+        NoKeyMode = !NoKeyMode;
+        KeyRaw[0] = 0; KeyEdition = ED_NONE; KeyWrongDisc = FALSE;
+        if (NoKeyMode) NoKeyChoose(NoKeyCount() - 1);         /* the fullest edition, until another is picked */
+        else NoKeyPick = -1;
+    }
+    else if (id >= E_EDPICK && id < E_EDPICK + 8) { NoKeyChoose(id - E_EDPICK); if (Dbl) Next(); }
     else if (id == E_ACCEPT) Accepted = !Accepted;
     else if ((id == E_UPGRADE || id == E_CUSTOM) && !Dbl && !ActNow) {
         if (id == E_UPGRADE && FindInstalled() < 0) { ShDing(); return; }
@@ -3362,6 +3417,11 @@ static VOID Key(PSHWINDOW w, PKEY_EVENT k)
     if (k->Code == 0x01 && !k->E0 && Page == PG_DISK && NewOpen) { NewOpen = FALSE; ShInvalidate(ShClientRect(w)); return; }
     switch (Page) {
     case PG_KEY: {
+        if (NoKeyMode) {                                       /* the editions: up and down */
+            if (k->E0 && k->Code == 0x48 && NoKeyPick > 0) NoKeyChoose(NoKeyPick - 1);
+            else if (k->E0 && k->Code == 0x50 && NoKeyPick + 1 < NoKeyCount()) NoKeyChoose(NoKeyPick + 1);
+            break;
+        }
         ULONG n = (ULONG)strlen(KeyRaw);
         if (k->Ch == '\b') { if (n) KeyRaw[n - 1] = 0; }
         else if (k->Ctrl && k->Code == 0x2F) {               /* Ctrl+V */

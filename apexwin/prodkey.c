@@ -85,6 +85,30 @@ int ShCheckProductKeyEx(PCSTR Key, int *Arch)
     return ED_NONE;
 }
 
+/* "I don't have a product key": ApexOS needs no activation, so Setup makes the edition's generic key
+   (like the generic keys Windows Setup used): 20 fixed characters and the edition's checksum */
+BOOLEAN ShGenericProductKey(int Edition, PCHAR Out)
+{
+    static const struct { PCSTR Salt; int Edition; } eds[] = {
+        { "ApexOS 2012 Home Basic:", ED_HOME }, { "ApexOS 2012 Home Premium:", ED_MEDIACENTER },
+        { "ApexOS 2012 Professional:", ED_PROFESSIONAL }, { "ApexOS 2012 Ultimate:", ED_ULTIMATE },
+    };
+    for (ULONG e = 0; e < ARRAYSIZE(eds); e++) {
+        if (eds[e].Edition != Edition) continue;
+        CHAR k[26];
+        for (int i = 0; i < 20; i++) k[i] = KeyAlphabet[(i * 7 + e * 5 + 3) % 24];
+        ULONG h = 0x811C9DC5;
+        for (const CHAR *p = eds[e].Salt; *p; p++) { h ^= (UCHAR)*p; h *= 0x01000193; }
+        for (int i = 0; i < 20; i++) { h ^= (UCHAR)k[i]; h *= 0x01000193; }
+        h %= 24u * 24 * 24 * 24 * 24;
+        for (int i = 24; i >= 20; i--) { k[i] = KeyAlphabet[h % 24]; h /= 24; }
+        k[25] = 0;
+        RtlCopyMemory(Out, k, 26);
+        return TRUE;
+    }
+    return FALSE;
+}
+
 int ShCheckProductKey(PCSTR Key) { return ShCheckProductKeyEx(Key, NULL); }
 
 /* which edition this disc is: \APEX\EDITION.INI ("Edition=Professional", "Arch=x86"), kept in
