@@ -90,7 +90,7 @@ $(B)/gen/bootfont.h: tools/mkbootfont.py
 	@mkdir -p $(dir $@)
 	$(PY) tools/mkbootfont.py $@
 
-$(B)/assets.stamp: tools/mkstartpage.py tools/mkschemes.py tools/mkwalls8.py tools/iconsets.py tools/w2kicons.py tools/xpicons.py tools/vistaicons.py tools/mkassets.py tools/mklogo.py tools/mkedwall.py tools/mksounds.py tools/mkschemes.py tools/mkwalls.py tools/mkmusic.py tools/oobemusic.py tools/assets/PIXEL.MP3 $(wildcard assets/wallpapers/*.jpg) $(wildcard assets/userpics/*.jpg) $(wildcard assets/pinball/*) $(wildcard assets/videos/*)
+$(B)/assets.stamp: tools/mkstartpage.py tools/mkschemes.py tools/mkwalls8.py tools/iconsets.py tools/w2kicons.py tools/xpicons.py tools/vistaicons.py tools/win8icons.py tools/mkassets.py tools/mklogo.py tools/mkedwall.py tools/mksounds.py tools/mkschemes.py tools/mkwalls.py tools/mkmusic.py tools/oobemusic.py tools/assets/PIXEL.MP3 $(wildcard assets/wallpapers/*.jpg) $(wildcard assets/userpics/*.jpg) $(wildcard assets/pinball/*) $(wildcard assets/videos/*)
 	@mkdir -p $(B)/iso
 	rm -rf $(addprefix $(B)/iso/APEX/MEDIA/,CALM RETRO APEX2008 AERO CLASSIC FIELD FLUENT METRO SEA SPACE)   # schemes ApexOS 2012 doesn't ship
 	$(PY) tools/mkassets.py $(B)/iso
@@ -412,6 +412,7 @@ $(B)/ApexOS-Full-$(ARCH).iso: $(PX64_RT) $(PX64_FT) $(HOSTSETUP) $(B)/upgrade/SE
 	cp $(B)/SPEECH.DLL $(B)/iso/APEX/SYSTEM32/SPEECH.DLL
 	cp $(B)/SAMHOST.EXE $(B)/iso/APEX/SYSTEM32/SAMHOST.EXE
 	cp $(B)/upgrade/SETUP.EXE $(B)/iso/SETUP.EXE
+	$(PY) tools/mkautorun.py $(B)/iso "ApexOS 2012"
 	cp $(B)/hostsetup/SETUP-WINDOWS.EXE $(B)/iso/SETUP-WINDOWS.EXE
 	cp $(B)/hostsetup/Setup-Linux $(B)/iso/Setup-Linux
 	printf 'ApexOS installation disc\r\nStart the computer from this disc to try ApexOS or to install it on the hard disk.\r\nTo upgrade the ApexOS already on a computer, open this disc in Computer and double-click SETUP.EXE.\r\nFrom Windows: open this disc (or the .iso) and run SETUP-WINDOWS.EXE; it restarts the PC into ApexOS Setup.\r\nFrom Linux: open this disc (or the .iso) and run Setup-Linux; it restarts the PC into ApexOS Setup.\r\n' > $(B)/iso/README.TXT

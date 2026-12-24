@@ -1329,7 +1329,7 @@ RECT ShClientRect(PSHWINDOW w)
 }
 
 /* ------------------------------------------------------------ taskbar items (Milestone 25) */
-static const PCSTR TbDefaultPins[] = { "fileexplorer.exe", "iexplore.exe", "wmplayer.exe" };
+static const PCSTR TbDefaultPins[] = { "fileexplorer.exe", "iexplore.exe" };   /* File Explorer and Apex Thundershock */
 
 /* "Pins=" in settings.ini: the programs' .exe names, | between them */
 static VOID SetPins(PCSTR List)
@@ -5853,9 +5853,14 @@ VOID DesktopThread(PVOID Context)
     OldDesk = ExAllocatePoolZero(NonPagedPool, sizeof(DESK_ITEM) * MAX_DESK, 'kseD');
     if (!FromDisc) ShMakeMissingShortcuts();
     ReloadDesktop();
-    BOOLEAN guiSetup = !FromDisc && SetupGuiPending();     /* Apex99: the Setup Wizard, after the text screens' restart */
-    BOOLEAN firstBoot = !FromDisc && !guiSetup && ShFirstBoot && !ShAccountCount;
-    if (FromDisc || firstBoot || guiSetup) SetupLook(TRUE, FALSE);      /* ApexOS 2012: Setup in full colour, in ApexOS Basic (Vista's) */
+    BOOLEAN upFinish = !FromDisc && UpFinishPending();    /* an upgrade from the running ApexOS, after its restart (upfinish.c) */
+    BOOLEAN guiSetup = !FromDisc && !upFinish && SetupGuiPending();     /* Apex99: the Setup Wizard, after the text screens' restart */
+    BOOLEAN firstBoot = !FromDisc && !guiSetup && !upFinish && ShFirstBoot && !ShAccountCount;
+    if (FromDisc || firstBoot || guiSetup || upFinish) SetupLook(TRUE, FALSE);      /* ApexOS 2012: Setup in full colour, in ApexOS Basic (Vista's) */
+    if (upFinish) {
+        ShSetupMode = TRUE;
+        UpFinishBegin();
+    } else
     if (FromDisc) {                                       /* like booting a Windows disc: the Setup environment */
         ShSetupMode = TRUE;
         InstallWallpaper(SetupBuildBackground(W, H), FALSE);
@@ -5869,7 +5874,7 @@ VOID DesktopThread(PVOID Context)
         InstallWallpaper(SetupBuildBackground(W, H), FALSE);
         OobeBegin();
     }
-    if (ShAccountCount && autoLogon < 0 && !guiSetup) BeginLogon(LOGON_WELCOME);
+    if (ShAccountCount && autoLogon < 0 && !guiSetup && !upFinish) BeginLogon(LOGON_WELCOME);
     else if (autoLogon >= 0) DbgPrint("Shell: \"%s\" signed in automatically\n", ShUserName);
     if (!ShSetupMode) ShRunStartupPrograms();         /* installed services: Apex Guest Additions */
 
@@ -5966,7 +5971,7 @@ VOID DesktopThread(PVOID Context)
             }
             continue;
         }
-        if (ShSaverKind != SS_NONE && tick - LastInput >= (ULONGLONG)ShSaverWait * 60000 && DragMode == DRAG_NONE) {
+        if (ShSaverKind != SS_NONE && !ShSetupMode && tick - LastInput >= (ULONGLONG)ShSaverWait * 60000 && DragMode == DRAG_NONE) {     /* (never during Setup) */
             ShStartScreenSaver(ShSaverKind);
             continue;
         }

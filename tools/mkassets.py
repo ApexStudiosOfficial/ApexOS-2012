@@ -1455,15 +1455,15 @@ def make_icons(root):
              # Apex99: the applets that had none of their own
              ('KEYBD', 'KEYB16'), ('FONTS', 'FONTS16'), ('PRINTER', 'PRNT16'), ('GAMECTL', 'GAME16'), ('HARDWR', 'HARD16'),
              ('MAIL', 'MAIL16'), ('THEMES', 'THEM16'), ('SYSTEM', 'SYST16'), ('FOLDOPT', 'FOPT16')]
-    # ApexOS 2012: the base icons are Vista's style (vistaicons.py, Aero's and Basic's); the W2K sets (Classic's)
+    # ApexOS 2012 and Touch: the base icons are Windows 8's style (win8icons.py; the rest vistaicons.py's); the W2K sets (Classic's)
     # are still Apex99's drawings (w2kicons.py)
-    import vistaicons
+    import win8icons
     def both(name, size, leaf):
         out = os.path.join(root, leaf + '.AIM')
         iconsets.write_variants(w2kicons.draw(name, size), size, out, save_apxi)
         global ICON_SETS
         ICON_SETS = False
-        _finish_icon(vistaicons.draw(name, size), size, out)
+        _finish_icon(win8icons.draw(name, size), size, out)
         ICON_SETS = True
     for big, small in pairs:
         both(big, 48, big)

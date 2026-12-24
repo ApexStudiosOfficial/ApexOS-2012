@@ -68,16 +68,16 @@ static VOID IniValue(PCWSTR File, PCSTR Key, PCHAR Out, ULONG Size)
     ExFreePool(d);
 }
 
-static BOOLEAN Was2003;                     /* the ApexOS here is already ApexOS 2012 (not 97, 99 or 2003) */
+static BOOLEAN Was2003;                     /* the ApexOS here is already ApexOS 2012 (Product= in its EDITION.INI), not an older release */
+static CHAR InstalledProduct[48];           /* what it calls itself: "Apex99", "ApexOS 2003"... */
+static CHAR NewEdition[32], NewKey[32];     /* from an older release: the edition the key typed in Setup is for, and the key */
 static VOID Check(VOID)
 {
     Page = PG_WELCOME;
-    PCHAR ed; ULONG edn;
     Was2003 = FALSE;
-    if (NT_SUCCESS(IoReadWholeFile(L"C:\\ApexOS\\EDITION.INI", (PVOID *)&ed, &edn))) {
-        for (ULONG i = 0; i + 4 <= edn; i++) if (!memcmp(ed + i, "2012", 4)) { Was2003 = TRUE; break; }   /* (ApexOS 2012: an older one - 97, 99 or 2003 - gets the Basic look) */
-        ExFreePool(ed);
-    }
+    IniValue(L"C:\\ApexOS\\EDITION.INI", "Product", InstalledProduct, sizeof(InstalledProduct));
+    if (!InstalledProduct[0]) strcpy(InstalledProduct, "ApexOS");
+    Was2003 = !_stricmp(InstalledProduct, "ApexOS 2012");
     /* the running ApexOS: "ApexOS 0.28 (Milestone 28, x86-64)" */
     InstalledMilestone = 0;
     PCSTR v = strstr(NtVersionString, "Milestone ");
@@ -93,7 +93,7 @@ static VOID Check(VOID)
         strcpy(CantText, "This ApexOS 2012 is running from the disc, not from the hard disk, so there's nothing to upgrade. "
                          "To install ApexOS 2012, restart and start the computer from this disc.");
         Page = PG_CANT;
-    } else if (DiscEdition[0] && _stricmp(DiscEdition, InstalledEdition) && !(!_stricmp(DiscEdition, "MediaCenter") && !_stricmp(InstalledEdition, "Media Center"))) {
+    } else if (Was2003 && DiscEdition[0] && _stricmp(DiscEdition, InstalledEdition) && !(!_stricmp(DiscEdition, "MediaCenter") && !_stricmp(InstalledEdition, "Media Center"))) {
         _snprintf(CantText, sizeof(CantText), "This is the ApexOS 2012 %s disc, and this computer has ApexOS %s. Upgrade with the %s disc, or the Full disc.",
                   DiscEdition, InstalledEdition, InstalledEdition);
         Page = PG_CANT;
@@ -107,116 +107,7 @@ static VOID Check(VOID)
     }
 }
 
-/* ------------------------------------------------------------ drawing */
-static LONG Wrapped(PSURFACE s, PAPXFONT f, LONG x, LONG y, LONG MaxW, PCSTR Text, ULONG Color)
-{
-    CHAR line[256];
-    PCSTR p = Text;
-    while (*p) {
-        ULONG n = 0, lastSpace = 0;
-        PCSTR lastP = NULL;
-        while (*p && *p != '\n' && n < sizeof(line) - 1) {
-            line[n++] = *p;
-            line[n] = 0;
-            if (*p == ' ') { lastSpace = n - 1; lastP = p; }
-            if (FontMeasure(f, line) > MaxW && lastP) { n = lastSpace; line[n] = 0; p = lastP; break; }
-            p++;
-        }
-        line[n] = 0;
-        FontDraw(s, f, x, y, line, Color);
-        y += f->LineHeight + 2;
-        if (*p == ' ' || *p == '\n') p++;
-    }
-    return y;
-}
-
 static ULONG Permille;
-static RECT Content(RECT c) { return (RECT){ c.left + 32, c.top + 92, c.right - 32, c.bottom - 60 }; }
-static RECT NextRect(RECT c) { return MakeRect(c.right - 124, c.bottom - 44, 108, 30); }
-static RECT BackRect(RECT c) { return MakeRect(c.right - 240, c.bottom - 44, 108, 30); }
-
-static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
-{
-    GdiFillRect(s, c, RGB(255, 255, 255));
-    RECT head = { c.left, c.top, c.right, c.top + 72 };
-    GdiGradientRect(s, head, RGB(18, 60, 130), RGB(40, 110, 200));
-    GdiSoftGlow(s, c.right - 80, c.top + 30, 120, ARGB(60, 160, 220, 255));
-    if (BigIcon) GdiDrawImage(s, BigIcon, c.left + 20, c.top + 12, 255);
-    FontDraw(s, Apxw.FontDisplay, c.left + 82, c.top + 46, "Upgrade ApexOS 2012", RGB(255, 255, 255));
-    RECT r = Content(c);
-    LONG mw = r.right - r.left, y;
-    ULONG ink = RGB(50, 60, 74), head2 = RGB(20, 30, 44);
-    CHAR b[300];
-    switch (Page) {
-    case PG_WELCOME:
-        FontDraw(s, Apxw.FontUiBold, r.left, r.top + 10, "Upgrade this computer to the ApexOS 2012 on this disc", head2);
-        _snprintf(b, sizeof(b), "On this computer:   %s, Milestone %u\nOn this disc:          ApexOS 2012 %s, Milestone %u",
-                  ShEditionName(), InstalledMilestone, DiscEdition[0] ? DiscEdition : InstalledEdition, DiscMilestone);
-        y = Wrapped(s, Apxw.FontUi, r.left + 12, r.top + 44, mw - 12, b, ink);
-        Wrapped(s, Apxw.FontUi, r.left, y + 18, mw,
-                "Setup replaces ApexOS 2012's own files and keeps everything that's yours: your accounts and passwords, your "
-                "files, your settings and themes, and the programs you've installed, like Apex Office.\n\n"
-                "It makes a restore point first. When it's done, ApexOS 2012 restarts into the new version.", ink);
-        if (!ShIsAdmin()) Wrapped(s, Apxw.FontSmall, r.left, r.bottom - 22, mw, "Upgrading needs an administrator. ApexOS 2012 will ask for permission.", RGB(130, 100, 40));
-        break;
-    case PG_READY:
-        FontDraw(s, Apxw.FontUiBold, r.left, r.top + 10, "Ready to upgrade", head2);
-        Wrapped(s, Apxw.FontUi, r.left, r.top + 40, mw,
-                "Save your work and close your programs. Setup will:\n\n"
-                "  1.  make a restore point\n"
-                "  2.  copy the new ApexOS 2012 files to C:\\ApexOS\n"
-                "  3.  write the new start-up files in front of drive C:\n"
-                "  4.  restart the computer, when you say\n\n"
-                "Don't turn the computer off while it works: it takes a minute or two.", ink);
-        break;
-    case PG_WORK: {
-        FontDraw(s, Apxw.FontUiBold, r.left, r.top + 10, "Upgrading ApexOS 2012...", head2);
-        RECT bar = MakeRect(r.left, r.top + 60, mw, 18);
-        GdiRoundRect(s, bar, 3, RGB(230, 230, 230), RGB(248, 248, 248));
-        GdiRoundFrame(s, bar, 3, RGB(170, 175, 182));
-        LONG fw = (LONG)((bar.right - bar.left - 2) * MIN(Permille, 1000u) / 1000);
-        if (fw > 0) GdiRoundRect(s, MakeRect(bar.left + 1, bar.top + 1, fw, 16), 2, RGB(110, 170, 240), RGB(30, 100, 200));
-        FontDrawFit(s, Apxw.FontSmall, r.left, r.top + 100, Current, RGB(110, 120, 132), mw);
-        Wrapped(s, Apxw.FontSmall, r.left, r.top + 140, mw, "Don't turn the computer off.", RGB(150, 100, 30));
-        break;
-    }
-    case PG_DONE:
-        FontDraw(s, Apxw.FontUiBold, r.left, r.top + 10, "ApexOS 2012 is upgraded", head2);
-        _snprintf(b, sizeof(b), "The new ApexOS 2012 (Milestone %u) starts the next time the computer does. Restart now to finish.\n\n"
-                  "If something isn't right afterwards, System Restore can take this computer back to the restore point Setup made.",
-                  DiscMilestone);
-        Wrapped(s, Apxw.FontUi, r.left, r.top + 40, mw, b, ink);
-        break;
-    case PG_FAILED:
-        FontDraw(s, Apxw.FontUiBold, r.left, r.top + 10, "The upgrade didn't finish", RGB(170, 40, 30));
-        Wrapped(s, Apxw.FontUi, r.left, r.top + 40, mw, FailText, ink);
-        break;
-    case PG_CANT:
-        FontDraw(s, Apxw.FontUiBold, r.left, r.top + 10, "This computer can't be upgraded from this disc", RGB(170, 40, 30));
-        Wrapped(s, Apxw.FontUi, r.left, r.top + 40, mw, CantText, ink);
-        break;
-    }
-    RECT foot = { c.left, c.bottom - 56, c.right, c.bottom };
-    GdiFillRect(s, foot, RGB(240, 240, 240));
-    GdiFillRect(s, MakeRect(foot.left, foot.top, foot.right - foot.left, 1), RGB(223, 223, 223));
-    switch (Page) {
-    case PG_WELCOME:
-        ShDrawButton(s, BackRect(c), "Cancel", w->Hot == EL_CANCEL, w->Pressed == EL_CANCEL);
-        ShDrawButton(s, NextRect(c), "Next", w->Hot == EL_NEXT, w->Pressed == EL_NEXT);
-        break;
-    case PG_READY:
-        ShDrawButton(s, BackRect(c), "Back", w->Hot == EL_BACK, w->Pressed == EL_BACK);
-        ShDrawButton(s, NextRect(c), "Upgrade", w->Hot == EL_NEXT, w->Pressed == EL_NEXT);
-        break;
-    case PG_WORK: break;
-    case PG_DONE:
-        ShDrawButton(s, BackRect(c), "Later", w->Hot == EL_LATER, w->Pressed == EL_LATER);
-        ShDrawButton(s, NextRect(c), "Restart now", w->Hot == EL_NEXT, w->Pressed == EL_NEXT);
-        break;
-    default:
-        ShDrawButton(s, NextRect(c), "Close", w->Hot == EL_NEXT, w->Pressed == EL_NEXT);
-    }
-}
 
 /* ------------------------------------------------------------ the work */
 typedef struct { WCHAR Rel[120]; BOOLEAN Dir; } ITEM;
@@ -252,7 +143,7 @@ static BOOLEAN Component(PCSTR Name)
 /* what isn't copied: the edition's own pictures (already there), and parts left out at install */
 static BOOLEAN Skip(PCWSTR Rel, BOOLEAN Dir)
 {
-    if (!_wcsicmp(Rel, L"WEB\\EDITIONS") || !_wcsicmp(Rel, L"WEB\\EDITION.JPG") || !_wcsicmp(Rel, L"WEB\\EDTHUMB.AIM") || !_wcsicmp(Rel, L"EDITION.INI")) return TRUE;
+    if (Was2003 && (!_wcsicmp(Rel, L"WEB\\EDITIONS") || !_wcsicmp(Rel, L"WEB\\EDITION.JPG") || !_wcsicmp(Rel, L"WEB\\EDTHUMB.AIM") || !_wcsicmp(Rel, L"EDITION.INI"))) return TRUE;
     if (!_wcsicmp(Rel, L"MEDIA\\PICTURES") || !_wcsicmp(Rel, L"MEDIA\\MUSIC") || !_wcsicmp(Rel, L"MEDIA\\VIDEOS")) return !Component("Media");
     if (!_wcsicmp(Rel, L"MEDIA\\SPACE") || !_wcsicmp(Rel, L"MEDIA\\SEA") || !_wcsicmp(Rel, L"MEDIA\\FIELD")) return !Component("Sounds");
     if (!_wcsicmp(Rel, L"PINBALL")) return !Component("Games");
@@ -416,7 +307,7 @@ static NTSTATUS WriteBootManager(VOID)
     {
         CHAR ini[256];
         memset(ini, ' ', sizeof(ini));
-        ULONG n = (ULONG)_snprintf(ini, sizeof(ini), "Edition=%s\r\nBootScreen=%u\r\n", InstalledEdition, bootScreen);
+        ULONG n = (ULONG)_snprintf(ini, sizeof(ini), "Edition=%s\r\nBootScreen=%u\r\n", NewEdition[0] ? NewEdition : InstalledEdition, bootScreen);
         ini[n] = ' ';
         ini[254] = '\r'; ini[255] = '\n';
         if (!NT_SUCCESS(st = WriteSectors(dev, lba, ini, 256))) goto out;
@@ -497,6 +388,7 @@ static VOID Finish(VOID)
             while (p < end && *p != '\n') p++;
             ULONG ln = (ULONG)(p - line);
             if (p < end) p++;
+            if (NewEdition[0] && (!_strnicmp(line, "ProductKey=", 11) || !_strnicmp(line, "Edition=", 8))) continue;
             if (!_strnicmp(line, "Build=", 6) || !_strnicmp(line, "UpgradedOn=", 11) || !_strnicmp(line, "Milestone=", 10) || !_strnicmp(line, "UpgradedFrom=", 13)) continue;
             ln = MIN(ln, (ULONG)sizeof(text) - 200 - n);
             memcpy(text + n, line, ln);
@@ -507,6 +399,7 @@ static VOID Finish(VOID)
         ExFreePool(old);
         TIME_FIELDS tf;
         HalQueryRealTimeClock(&tf);
+        if (NewEdition[0]) n += (ULONG)_snprintf(text + n, sizeof(text) - n, "ProductKey=%s\r\nEdition=%s\r\n", NewKey, NewEdition);
         n += (ULONG)_snprintf(text + n, sizeof(text) - n, "UpgradedOn=%u/%u/%u\r\nUpgradedFrom=%u\r\nMilestone=%u\r\nBuild=%u\r\n",
                               tf.Month, tf.Day, tf.Year, InstalledMilestone, DiscMilestone, (ULONG)APEX_BUILD_NUMBER);
         IoWriteWholeFile(L"C:\\ApexOS\\setup.ini", text, n);
@@ -514,6 +407,12 @@ static VOID Finish(VOID)
     if (!Was2003) {                                        /* from 97, 99 or 2003: ApexOS Basic, the look every first upgrade starts in */
         To2003Look(L"C:\\ApexOS\\settings.ini");
         Each(L"C:\\Users", UserTo2003, NULL);
+    }
+    {   /* the rest is ApexOS 2012's own, after the restart (upfinish.c) */
+        CHAR up[256];
+        ULONG un = (ULONG)_snprintf(up, sizeof(up), "; ApexOS 2012 Setup: the upgrade finishes at the next start\r\n[Upgrade]\r\nFrom=%s\r\nEdition=%s\r\nStage=1\r\n",
+                                    InstalledProduct, NewEdition[0] ? NewEdition : InstalledEdition);
+        IoWriteWholeFile(L"C:\\ApexOS\\UPFINISH.INI", up, un);
     }
     DbgPrint("Upgrade: ApexOS upgraded from Milestone %u to %u (%u items, %u KB)\n", InstalledMilestone, DiscMilestone, ItemCount, (ULONG)(BytesDone / 1024));
     Page = PG_DONE;
@@ -721,66 +620,415 @@ static VOID Step(VOID)
     Finish();
 }
 
-/* ------------------------------------------------------------ input */
+
+/* ------------------------------------------------------------ the look (ApexOS 2012: Windows 8's Setup, run from the desktop)
+ *
+ * One window, "ApexOS 2012 Setup", page after page, the way Windows 8's Setup went when it was started from the desktop
+ * of the release before:
+ *
+ *   Getting updates                  (a moment, the dots going round)
+ *   Enter your product key           (the key says which edition: it must be this disc's, or any on the Full disc)
+ *   License terms                    Accept / Decline
+ *   Choose what to keep              files, settings and apps / files only / nothing (only the first, from the desktop)
+ *   Making sure you're ready to install
+ *   Ready to install                 Install ApexOS 2012 <edition>, Keep personal files and apps; Install
+ * then the whole screen: "Installing ApexOS 2012" with the percentage, while the files are copied, and the restart. After it
+ * ApexOS 2012 carries on by itself (upfinish.c).
+ */
+#define STYLE 8                               /* 8: Windows 8 and 8.1's Setup; 10: Windows 10's; 11: Windows 11's */
+static ULONG Permille;
+enum { PG_UPDATES = 10, PG_KEY, PG_LICENSE, PG_KEEP, PG_CHECKING, PG_RECAP, PG_INSTALLING, PG_RESTART };
+static int Pg = PG_UPDATES;
+static int KeepSel;
+static SH_EDIT KeyEdit;
+static CHAR KeyMsg[160];
+static ULONGLONG PageAt;
+static LONG LicTop;
+static SHWINDOW Full;                               /* the whole screen, while it installs */
+static ULONG Since(ULONGLONG t) { return (ULONG)(ShTicks() - t); }
+
+static const CHAR LicText[] =
+    "APEXSOFT SOFTWARE LICENSE TERMS\nApexOS 2012\n\n"
+    "Thank you for choosing ApexOS 2012. These license terms are an agreement between ApexSoft and you. Please read them. "
+    "They apply to the software named above, which includes the media on which you received it, if any.\n\n"
+    "1. OVERVIEW. The software is licensed on a per copy per device basis. ApexOS 2012 is free software: you may share it, "
+    "study it and change it under the terms of the GNU General Public License, version 2 or later.\n\n"
+    "2. UPGRADE. To use upgrade software, you must first be licensed for the software that is eligible for the upgrade. "
+    "Upon upgrade, this agreement takes the place of the agreement for the software you upgraded from.\n\n"
+    "3. ACTIVATION. ApexOS 2012 checks your product key; nothing is sent anywhere.\n\n"
+    "4. DISCLAIMER OF WARRANTY. The software is licensed \"as-is.\" You bear the risk of using it. ApexSoft gives no "
+    "express warranties, guarantees or conditions.";
+
+/* the product key: the disc's own check (prodkey.c), so the older ApexOS needn't know ApexOS 2012's keys */
+static const CHAR KeyAlpha[] = "BCDFGHJKMPQRTVWXY2346789";
+static const struct { PCSTR Salt, Edition; } Salts[] = { { "ApexOS 2012 Home Basic:", "Home Basic" }, { "ApexOS 2012 Home Premium:", "Home Premium" }, { "ApexOS 2012 Professional:", "Professional" }, { "ApexOS 2012 Ultimate:", "Ultimate" } };
+static PCSTR KeyEditionOf(PCSTR In)
+{
+    CHAR k[32];
+    ULONG n = 0;
+    for (PCSTR p = In; *p; p++) {
+        if (*p == '-' || *p == ' ') continue;
+        if (n >= 25) return NULL;
+        CHAR c = *p;
+        if (c >= 'a' && c <= 'z') c -= 32;
+        if (!strchr(KeyAlpha, c)) return NULL;
+        k[n++] = c;
+    }
+    if (n != 25) return NULL;
+    for (ULONG e = 0; e < ARRAYSIZE(Salts); e++) {
+        ULONG h = 0x811C9DC5;
+        for (PCSTR s = Salts[e].Salt; *s; s++) { h ^= (UCHAR)*s; h *= 0x01000193; }
+        for (int i = 0; i < 20; i++) { h ^= (UCHAR)k[i]; h *= 0x01000193; }
+        h %= 24u * 24 * 24 * 24 * 24;
+        BOOLEAN ok = TRUE;
+        for (int i = 24; i >= 20 && ok; i--) { if (k[i] != KeyAlpha[h % 24]) ok = FALSE; h /= 24; }
+        if (ok) return Salts[e].Edition;
+    }
+    return NULL;
+}
+
+static LONG Wrapped(PSURFACE s, PAPXFONT f, LONG x, LONG y, LONG MaxW, PCSTR Text, ULONG Color)
+{
+    CHAR line[256];
+    PCSTR p = Text;
+    while (*p) {
+        ULONG n = 0, lastSpace = 0;
+        PCSTR lastP = NULL;
+        while (*p && *p != '\n' && n < sizeof(line) - 1) {
+            line[n++] = *p;
+            line[n] = 0;
+            if (*p == ' ') { lastSpace = n - 1; lastP = p; }
+            if (FontMeasure(f, line) > MaxW && lastP) { n = lastSpace; line[n] = 0; p = lastP; break; }
+            p++;
+        }
+        line[n] = 0;
+        FontDraw(s, f, x, y, line, Color);
+        y += f->LineHeight + 2;
+        if (*p == ' ' || *p == '\n') p++;
+    }
+    return y;
+}
+
+static VOID FontDrawCentered(PSURFACE s, PAPXFONT f, LONG Cx, LONG Baseline, PCSTR Text, ULONG Color)
+{
+    FontDraw(s, f, Cx - FontMeasure(f, Text) / 2, Baseline, Text, Color);
+}
+
+/* ---------------------------------------------------- the dots going round */
+static const SHORT Sin5[72] = { 0, 87, 174, 259, 342, 423, 500, 574, 643, 707, 766, 819, 866, 906, 940, 966, 985, 996, 1000, 996, 985, 966,
+    940, 906, 866, 819, 766, 707, 643, 574, 500, 423, 342, 259, 174, 87, 0, -87, -174, -259, -342, -423, -500, -574, -643, -707, -766,
+    -819, -866, -906, -940, -966, -985, -996, -1000, -996, -985, -966, -940, -906, -866, -819, -766, -707, -643, -574, -500, -423,
+    -342, -259, -174, -87 };
+static LONG SinD(LONG d) { d %= 360; if (d < 0) d += 360; return Sin5[d / 5]; }
+static VOID Spinner(PSURFACE s, LONG Cx, LONG Cy, LONG R, LONG Dot, ULONG Ink)
+{
+    ULONG t = (ULONG)ShTicks() % 2600;
+    for (int i = 0; i < 5; i++) {
+        LONG ph = (LONG)t - i * 130;                     /* each dot a little behind the one before */
+        if (ph < 0) ph += 2600;
+        if (ph > 2000) continue;                         /* off, between laps */
+        LONG a = ph * 360 / 2000;
+        a = a - 40 * SinD(a) / 1000;                     /* quicker at the bottom, slower at the top */
+        LONG x = Cx + R * SinD(a + 180) / 1000, y = Cy + R * SinD(a + 90) / 1000;
+        GdiRoundRect(s, MakeRect(x - Dot / 2, y - Dot / 2, Dot, Dot), Dot / 2, Ink, Ink);
+    }
+}
+
+/* ---------------------------------------------------- drawing pieces */
+#define ACCENT    RGB(70, 32, 130)
+#define INK       RGB(30, 30, 30)
+#define DIM       RGB(100, 100, 100)
+static RECT Body(RECT c) { return (RECT){ c.left + 36, c.top + 108, c.right - 36, c.bottom - 64 }; }
+static RECT Btn(RECT c, int i) { return MakeRect(c.right - 112 - i * 100, c.bottom - 42, 92, 28); }   /* 0: the right one */
+static RECT KeyBox(RECT c) { RECT b = Body(c); return MakeRect(b.left, b.top + 52, 330, 28); }
+static RECT LicBox(RECT c) { RECT b = Body(c); return MakeRect(b.left, b.top, b.right - b.left, b.bottom - b.top - 10); }
+static RECT KeepRow(RECT c, int i) { RECT b = Body(c); return MakeRect(b.left, b.top + 30 + i * 62, b.right - b.left, 54); }
+static RECT ChangeLink(RECT c) { RECT b = Body(c); return MakeRect(b.left, b.top + 150, 170, 20); }
+
+static VOID Radio(PSURFACE s, LONG x, LONG y, BOOLEAN On)
+{
+    GdiRoundRect(s, MakeRect(x, y, 16, 16), 8, RGB(90, 90, 90), RGB(90, 90, 90));
+    GdiRoundRect(s, MakeRect(x + 1, y + 1, 14, 14), 7, RGB(255, 255, 255), RGB(255, 255, 255));
+    if (On) GdiRoundRect(s, MakeRect(x + 4, y + 4, 8, 8), 4, ACCENT, ACCENT);
+}
+static VOID FlatButton(PSURFACE s, RECT r, PCSTR Text, BOOLEAN Hot, BOOLEAN Primary)
+{
+    ULONG bg = Primary ? (Hot ? RGB(40, 120, 215) : ACCENT) : (Hot ? RGB(229, 241, 251) : RGB(225, 225, 225));
+    GdiFillRect(s, r, bg);
+    GdiRoundFrame(s, r, STYLE == 11 ? 4 : 0, Primary ? bg : (Hot ? RGB(0, 120, 215) : RGB(173, 173, 173)));
+    LONG tw = FontMeasure(Apxw.FontUi, Text);
+    FontDraw(s, Apxw.FontUi, (r.left + r.right - tw) / 2, r.top + 19, Text, Primary ? RGB(255, 255, 255) : INK);
+}
+
+static PCSTR EditionText(VOID) { return NewEdition[0] ? NewEdition : InstalledEdition; }
+
+static VOID Paint(PSHWINDOW w, PSURFACE s, RECT c)
+{
+    GdiFillRect(s, c, RGB(255, 255, 255));
+#if STYLE == 8
+    GdiFillRect(s, MakeRect(c.left, c.top, c.right - c.left, 4), ACCENT);          /* Windows 8's: a band of colour across the top */
+#endif
+    if (BigIcon) GdiDrawImageScaled(s, BigIcon, MakeRect(c.left + 30, c.top + 22, 24, 24), 255);
+    FontDraw(s, Apxw.FontUi, c.left + 62, c.top + 40, "ApexOS 2012 Setup", DIM);
+    static PCSTR const titles[] = {
+#if STYLE == 11
+        "Checking for updates",
+#else
+        "Getting updates",
+#endif
+        "Enter your product key",
+#if STYLE == 8
+        "License terms",
+#else
+        "Applicable notices and license terms",
+#endif
+        "Choose what to keep", "Making sure you're ready to install", "Ready to install", "", "" };
+    PCSTR title = Page == PG_CANT ? "Setup can't upgrade this PC" : Pg == PG_CHECKING && Since(PageAt) < 1500 ? "Checking your PC" : titles[Pg - PG_UPDATES];
+    FontDrawFit(s, Apxw.FontDisplay, c.left + 30, c.top + 80, title, STYLE == 8 ? ACCENT : INK, c.right - c.left - 60);
+    RECT b = Body(c);
+    LONG mw = b.right - b.left;
+    if (Page == PG_CANT) Wrapped(s, Apxw.FontUi, b.left, b.top + 10, mw, CantText, INK);
+    else switch (Pg) {
+    case PG_UPDATES: case PG_CHECKING:
+        Wrapped(s, Apxw.FontUi, b.left, b.top + 10, mw, Pg == PG_UPDATES ? "This might take a few minutes." : "This won't take long.", INK);
+        Spinner(s, (c.left + c.right) / 2, b.top + 120, 24, 6, ACCENT);
+        break;
+    case PG_KEY:
+        Wrapped(s, Apxw.FontUi, b.left, b.top + 10, mw, "The product key is on the back of the disc's case, or in the README that came with it.", INK);
+        ShEditPaint(s, KeyBox(c), &KeyEdit, TRUE, (Since(0) / 500) & 1);
+        FontDraw(s, Apxw.FontSmall, b.left, b.top + 100, "The product key looks like this: XXXXX-XXXXX-XXXXX-XXXXX-XXXXX", DIM);
+        FontDraw(s, Apxw.FontSmall, b.left, b.top + 118, "Dashes will be added automatically.", DIM);
+        if (KeyMsg[0]) Wrapped(s, Apxw.FontUi, b.left, b.top + 150, mw, KeyMsg, RGB(200, 30, 30));
+        break;
+    case PG_LICENSE: {
+        RECT l = LicBox(c);
+        GdiRoundFrame(s, l, 0, RGB(200, 200, 200));
+        RECT clip = s->Clip, lc;
+        IntersectRect(&lc, &clip, &(RECT){ l.left + 1, l.top + 1, l.right - 1, l.bottom - 1 });
+        GdiSetClip(s, &lc);
+        Wrapped(s, Apxw.FontSmall, l.left + 10, l.top + 18 - LicTop, l.right - l.left - 24, LicText, INK);
+        GdiSetClip(s, &clip);
+        break;
+    }
+    case PG_KEEP: {
+        static PCSTR const t[3] = { "Keep personal files and apps", "Keep personal files only", "Nothing" };
+        static PCSTR const d[3] = { "You'll be able to manage your ApexOS settings.", "Your settings and apps will be deleted, but your files will be kept.",
+                                    "Everything will be deleted, including files, apps and settings." };
+        Wrapped(s, Apxw.FontUi, b.left, b.top + 4, mw, "Choose what to keep:", INK);
+        for (int i = 0; i < 3; i++) {
+            RECT r = KeepRow(c, i);
+            if (w->Hot == 30 + i) GdiFillRect(s, r, RGB(242, 246, 252));
+            Radio(s, r.left + 6, r.top + 8, KeepSel == i);
+            FontDraw(s, Apxw.FontUiBold, r.left + 32, r.top + 21, t[i], INK);
+            FontDrawFit(s, Apxw.FontSmall, r.left + 32, r.top + 40, d[i], DIM, r.right - r.left - 40);
+        }
+        break;
+    }
+    case PG_RECAP: {
+        Wrapped(s, Apxw.FontUi, b.left, b.top + 4, mw, "To recap, you've chosen to:", INK);
+        CHAR m[96];
+        _snprintf(m, sizeof(m), "Install ApexOS 2012%s%s", EditionText()[0] ? " " : "", EditionText());
+        static PCSTR keep[1] = { "Keep personal files and apps" };
+        PCSTR lines[2] = { m, keep[0] };
+        for (int i = 0; i < 2; i++) {
+            GdiFillRect(s, MakeRect(b.left + 6, b.top + 44 + i * 30 - 6, 5, 5), INK);
+            FontDraw(s, Apxw.FontUiBold, b.left + 22, b.top + 44 + i * 30, lines[i], INK);
+        }
+        RECT l = ChangeLink(c);
+        FontDraw(s, Apxw.FontUi, l.left, l.top + 15, "Change what to keep", w->Hot == 34 ? RGB(0, 90, 170) : RGB(0, 102, 204));
+        if (w->Hot == 34) GdiFillRect(s, MakeRect(l.left, l.top + 17, FontMeasure(Apxw.FontUi, "Change what to keep"), 1), RGB(0, 90, 170));
+        break;
+    }
+    }
+    /* the buttons along the bottom */
+    GdiFillRect(s, MakeRect(c.left, c.bottom - 56, c.right - c.left, 56), RGB(240, 240, 240));
+    if (Page == PG_CANT) { FlatButton(s, Btn(c, 0), "Close", w->Hot == EL_NEXT, FALSE); return; }
+    switch (Pg) {
+    case PG_KEY: FlatButton(s, Btn(c, 0), "Next", w->Hot == EL_NEXT, TRUE); FlatButton(s, Btn(c, 1), "Back", w->Hot == EL_BACK, FALSE); break;
+    case PG_LICENSE: FlatButton(s, Btn(c, 0), "Accept", w->Hot == EL_NEXT, TRUE); FlatButton(s, Btn(c, 1), "Decline", w->Hot == EL_BACK, FALSE); break;
+    case PG_KEEP: FlatButton(s, Btn(c, 0), "Next", w->Hot == EL_NEXT, TRUE); FlatButton(s, Btn(c, 1), "Back", w->Hot == EL_BACK, FALSE); break;
+    case PG_RECAP: FlatButton(s, Btn(c, 0), "Install", w->Hot == EL_NEXT, TRUE); FlatButton(s, Btn(c, 1), "Back", w->Hot == EL_BACK, FALSE); break;
+    default: FlatButton(s, Btn(c, 0), "Cancel", w->Hot == EL_CANCEL, FALSE); break;
+    }
+}
+
 static int HitTest(PSHWINDOW w, LONG x, LONG y, RECT c)
 {
     UNREFERENCED_PARAMETER(w);
-    if (Page == PG_WORK) return 0;
-    RECT n = NextRect(c), b = BackRect(c);
-    if (PtInRect(&n, x, y)) return EL_NEXT;
-    if (PtInRect(&b, x, y)) return Page == PG_WELCOME ? EL_CANCEL : Page == PG_READY ? EL_BACK : Page == PG_DONE ? EL_LATER : 0;
+    RECT r = Btn(c, 0);
+    if (PtInRect(&r, x, y)) return Page == PG_CANT || Pg == PG_KEY || Pg == PG_LICENSE || Pg == PG_KEEP || Pg == PG_RECAP ? EL_NEXT : EL_CANCEL;
+    if (Page == PG_CANT) return 0;
+    r = Btn(c, 1);
+    if (PtInRect(&r, x, y) && (Pg == PG_KEY || Pg == PG_LICENSE || Pg == PG_KEEP || Pg == PG_RECAP)) return EL_BACK;
+    if (Pg == PG_KEEP) for (int i = 0; i < 3; i++) { r = KeepRow(c, i); if (PtInRect(&r, x, y)) return 30 + i; }
+    if (Pg == PG_RECAP) { r = ChangeLink(c); if (PtInRect(&r, x, y)) return 34; }
+    if (Pg == PG_KEY) { r = KeyBox(c); if (PtInRect(&r, x, y)) return 41; }
     return 0;
 }
 
-static VOID Start(PVOID Ctx, BOOLEAN Allowed)
+/* ---------------------------------------------------- the whole screen, installing */
+static VOID FullPaint(PSHWINDOW w, PSURFACE s, RECT c)
+{
+    UNREFERENCED_PARAMETER(w);
+    ULONG pct = Pg == PG_RESTART ? 100 : MIN(Permille, 1000u) * 100 / 1000;
+    LONG cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2;
+    CHAR m[96];
+#if STYLE == 8
+    GdiFillRect(s, c, ACCENT);
+    FontDrawCentered(s, Apxw.FontDisplay, cx, cy - 60, "Installing ApexOS 2012", RGB(255, 255, 255));
+    FontDrawCentered(s, Apxw.FontUi, cx, cy - 26, "Your PC will restart several times. Sit back and relax.", RGB(255, 255, 255));
+    _snprintf(m, sizeof(m), "%u%%", pct);
+    FontDrawCentered(s, Apxw.FontDisplay, cx, cy + 40, m, RGB(255, 255, 255));
+    Spinner(s, cx, cy + 100, 18, 5, RGB(255, 255, 255));
+#elif STYLE == 10
+    GdiFillRect(s, c, ACCENT);
+    Spinner(s, cx, cy - 70, 26, 6, RGB(255, 255, 255));
+    _snprintf(m, sizeof(m), "Installing ApexOS 2012 %u%%", pct);
+    FontDrawCentered(s, Apxw.FontDisplay, cx, cy + 10, m, RGB(255, 255, 255));
+    FontDrawCentered(s, Apxw.FontUi, cx, cy + 44, "Your PC will restart several times. This might take a while.", RGB(255, 255, 255));
+    FontDrawCentered(s, Apxw.FontUi, cx, c.bottom - 40, "Don't turn off your PC", RGB(255, 255, 255));
+#else
+    GdiFillRect(s, c, ACCENT);
+    Spinner(s, cx, cy - 70, 22, 5, RGB(255, 255, 255));
+    _snprintf(m, sizeof(m), "Installing ApexOS 2012 %u%%", pct);
+    FontDrawCentered(s, Apxw.FontDisplay, cx, cy + 10, m, RGB(255, 255, 255));
+    FontDrawCentered(s, Apxw.FontUi, cx, cy + 44, "Your PC will restart several times. This might take a while.", RGB(220, 230, 240));
+#endif
+    if (Page == PG_FAILED) Wrapped(s, Apxw.FontUi, c.left + 60, c.bottom - 120, c.right - c.left - 120, FailText, RGB(255, 220, 220));
+}
+static int FullHit(PSHWINDOW w, LONG x, LONG y, RECT c) { UNREFERENCED_PARAMETER(w); UNREFERENCED_PARAMETER(x); UNREFERENCED_PARAMETER(y); UNREFERENCED_PARAMETER(c); return Page == PG_FAILED ? 1 : 0; }
+static VOID FullClick(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl) { UNREFERENCED_PARAMETER(x); UNREFERENCED_PARAMETER(y); UNREFERENCED_PARAMETER(Dbl); if (id && Page == PG_FAILED) { ShSetFullScreen(w, FALSE); ShCloseWindow(w); } }
+static VOID FullTick(PSHWINDOW w)
+{
+    if (Pg == PG_INSTALLING && Page == PG_WORK) { Step(); if (Page == PG_DONE) { Pg = PG_RESTART; PageAt = ShTicks(); } }
+    if (Pg == PG_RESTART && Since(PageAt) > 2500) { ShSetFullScreen(w, FALSE); ShCloseWindow(w); ShExitWindows(TRUE); return; }
+    ShInvalidateWindow(w);
+    ShWantFrames();
+}
+static BOOLEAN FullQueryClose(PSHWINDOW w) { UNREFERENCED_PARAMETER(w); return Page == PG_FAILED; }
+
+static VOID StartInstall(PVOID Ctx, BOOLEAN Allowed)
 {
     UNREFERENCED_PARAMETER(Ctx);
     if (!Allowed) return;
+    ShCloseWindow(&Win);
+    Pg = PG_INSTALLING;
     Page = PG_WORK;
     Phase = 0;
     Permille = 5;
     strcpy(Current, "Getting ready");
-    ShInvalidateWindow(&Win);
+    Full.Title = "ApexOS 2012 Setup";
+    Full.Rect = MakeRect(0, 0, Apxw.Width, Apxw.Height);
+    Full.Frameless = TRUE;
+    Full.FixedSize = TRUE;
+    Full.Dialog = TRUE;
+    Full.Quiet = TRUE;
+    Full.Paint = FullPaint;
+    Full.HitTest = FullHit;
+    Full.Click = FullClick;
+    Full.Tick = FullTick;
+    Full.QueryClose = FullQueryClose;
+    static BOOLEAN reg;
+    if (!reg) { ShRegisterWindow(&Full); reg = TRUE; }
+    ShOpenWindow(&Full);
+    ShSetFullScreen(&Full, TRUE);                     /* over everything, the taskbar too */
+    ShBringToFront(&Full);
 }
 
+static VOID Go(int P) { Pg = P; PageAt = ShTicks(); ShInvalidateWindow(&Win); }
+static VOID CancelAnswer(PVOID Ctx, int Button) { UNREFERENCED_PARAMETER(Ctx); if (Button == 0) ShCloseWindow(&Win); }
+static VOID Next_(VOID)
+{
+    switch (Pg) {
+    case PG_KEY: {
+        PCSTR ed = KeyEditionOf(KeyEdit.Text);
+        if (!ed) { strcpy(KeyMsg, "This product key didn't work. Check it and try again, or try a different key."); ShInvalidateWindow(&Win); return; }
+        if (DiscEdition[0] && _stricmp(ed, DiscEdition) && !(!_stricmp(DiscEdition, "MediaCenter") && !_stricmp(ed, "Media Center"))) {
+            _snprintf(KeyMsg, sizeof(KeyMsg), "That's a key for ApexOS 2012 %s; this is the %s disc. Type a %s key.", ed, DiscEdition, DiscEdition);
+            ShInvalidateWindow(&Win);
+            return;
+        }
+        if (Was2003 && _stricmp(ed, InstalledEdition)) {
+            _snprintf(KeyMsg, sizeof(KeyMsg), "This PC has ApexOS 2012 %s. Type a key for that edition.", InstalledEdition);
+            ShInvalidateWindow(&Win);
+            return;
+        }
+        if (!Was2003) {
+            strncpy(NewEdition, ed, sizeof(NewEdition) - 1);
+            ULONG n = 0;
+            for (PCSTR p = KeyEdit.Text; *p && n < 29; p++) { if (*p == '-' || *p == ' ') continue; if (n && n % 6 == 5) NewKey[n++] = '-'; NewKey[n++] = (*p >= 'a' && *p <= 'z') ? *p - 32 : *p; }
+            NewKey[n] = 0;
+        }
+        Go(PG_LICENSE);
+        break;
+    }
+    case PG_LICENSE: Go(PG_KEEP); break;
+    case PG_KEEP:
+        if (KeepSel) {
+            static PCSTR const ok[] = { "OK" };
+            ShMessageBox(&Win, "ApexOS 2012 Setup", "To start fresh, restart the PC from this disc and choose Custom: Setup then asks where to install ApexOS 2012. "
+                         "From the desktop, Setup keeps your files, settings and apps.", MB_ICON_INFO, ok, 1, 0, 0, NULL, NULL);
+            KeepSel = 0;
+            break;
+        }
+        Go(PG_CHECKING);
+        break;
+    case PG_RECAP:
+        if (ShIsAdmin()) StartInstall(NULL, TRUE);
+        else ShElevate("ApexOS 2012 Setup", BigIcon ? BigIcon : ShIcons.Setup, StartInstall, NULL);
+        break;
+    }
+}
+static VOID Back_(VOID)
+{
+    switch (Pg) {
+    case PG_KEY: break;
+    case PG_LICENSE: Go(PG_KEY); break;                                   /* Decline */
+    case PG_KEEP: Go(PG_LICENSE); break;
+    case PG_RECAP: Go(PG_KEEP); break;
+    }
+}
 static VOID Click(PSHWINDOW w, int id, LONG x, LONG y, BOOLEAN Dbl)
 {
     UNREFERENCED_PARAMETER(x); UNREFERENCED_PARAMETER(y); UNREFERENCED_PARAMETER(Dbl);
+    if (Page == PG_CANT) { if (id == EL_NEXT) ShCloseWindow(w); return; }
     switch (id) {
-    case EL_CANCEL: case EL_LATER: ShCloseWindow(w); return;
-    case EL_BACK: Page = PG_WELCOME; break;
-    case EL_NEXT:
-        if (Page == PG_WELCOME) Page = PG_READY;
-        else if (Page == PG_READY) {
-            if (ShIsAdmin()) Start(NULL, TRUE);
-            else ShElevate("Upgrade ApexOS 2012", BigIcon ? BigIcon : ShIcons.Setup, Start, NULL);
-        } else if (Page == PG_DONE) { ShCloseWindow(w); ShExitWindows(TRUE); return; }
-        else ShCloseWindow(w);
-        break;
+    case 30: case 31: case 32: KeepSel = id - 30; break;
+    case 34: Go(PG_KEEP); return;
+    case EL_NEXT: Next_(); return;
+    case EL_BACK: Back_(); return;
+    case EL_CANCEL: {
+        static PCSTR const yn[] = { "Yes", "No" };
+        ShMessageBox(w, "ApexOS 2012 Setup", "Are you sure you want to cancel Setup?", MB_ICON_QUESTION, yn, 2, 1, 1, CancelAnswer, NULL);
+        return;
+    }
     }
     ShInvalidateWindow(w);
 }
-
 static VOID Key(PSHWINDOW w, PKEY_EVENT k)
 {
-    if (k->Up || Page == PG_WORK) return;
-    if (k->Ch == '\n') Click(w, EL_NEXT, 0, 0, FALSE);
-    else if (k->Code == 0x01) ShCloseWindow(w);
+    if (k->Up) return;
+    if (k->Ch == '\n') { if (Page == PG_CANT || Pg == PG_KEY || Pg == PG_LICENSE || Pg == PG_KEEP || Pg == PG_RECAP) Click(w, EL_NEXT, 0, 0, FALSE); return; }
+    if (Pg == PG_KEY && ShEditKey(&KeyEdit, k)) { KeyMsg[0] = 0; ShInvalidateWindow(w); return; }
+    if (Pg == PG_KEEP && k->E0 && (k->Code == 0x48 || k->Code == 0x50)) { KeepSel = (KeepSel + (k->Code == 0x50 ? 1 : 2)) % 3; ShInvalidateWindow(w); return; }
+    if (Pg == PG_LICENSE && k->E0 && (k->Code == 0x51 || k->Code == 0x50)) { LicTop += k->Code == 0x51 ? 120 : 16; ShInvalidateWindow(w); }
+    if (Pg == PG_LICENSE && k->E0 && (k->Code == 0x49 || k->Code == 0x48)) { LicTop = MAX(0L, LicTop - (k->Code == 0x49 ? 120 : 16)); ShInvalidateWindow(w); }
 }
-
+static VOID Wheel(PSHWINDOW w, LONG Delta) { if (Pg == PG_LICENSE) { LicTop = MAX(0L, MIN(LicTop - Delta / 2, 700L)); ShInvalidateWindow(w); } }
 static VOID Tick(PSHWINDOW w)
 {
-    if (Page != PG_WORK) return;
-    Step();
-    ShInvalidateWindow(w);
-    ShWantFrames();
+    if (Page != PG_CANT) {
+        if (Pg == PG_UPDATES && Since(PageAt) > 4000) Go(PG_KEY);
+        if (Pg == PG_CHECKING && Since(PageAt) > 4500) Go(PG_RECAP);
+    }
+    static ULONGLONG last;
+    if (Pg == PG_UPDATES || Pg == PG_CHECKING) { ShInvalidateWindow(w); ShWantFrames(); }
+    else if (Since(last) > 250) { last = ShTicks(); ShInvalidateWindow(w); }
 }
-
-static BOOLEAN QueryClose(PSHWINDOW w) { UNREFERENCED_PARAMETER(w); return Page != PG_WORK; }
+static BOOLEAN QueryClose(PSHWINDOW w) { UNREFERENCED_PARAMETER(w); return TRUE; }
 
 NTSTATUS ProgramMain(PAPEX_PROGRAM_ARGS Args)
 {
-    /* the disc's root: the folder SETUP.EXE is in ("D:\") */
     wcsncpy(Disc, Args->Folder, ARRAYSIZE(Disc) - 2);
     SIZE_T n = wcslen(Disc);
     if (n && Disc[n - 1] != L'\\') { Disc[n] = L'\\'; Disc[n + 1] = 0; }
@@ -788,20 +1036,33 @@ NTSTATUS ProgramMain(PAPEX_PROGRAM_ARGS Args)
         WCHAR ip[96];
         _snwprintf(ip, ARRAYSIZE(ip), L"%sAPEX\\SYSTEM32\\ICONS\\SETUP.AIM", Disc);
         BigIcon = ShLoadImageFile(ip);
-        Win.Title = "Upgrade ApexOS 2012";
+        Win.Title = "ApexOS 2012 Setup";
         Win.Icon = ShIcons.Setup;
         RECT wa = ShWorkArea();
-        Win.Rect = MakeRect(wa.left + (wa.right - wa.left - 620) / 2, wa.top + (wa.bottom - wa.top - 480) / 2, 620, 480);
+        Win.Rect = MakeRect(wa.left + (wa.right - wa.left - 640) / 2, wa.top + (wa.bottom - wa.top - 480) / 2, 640, 480);
         Win.FixedSize = TRUE;
         Win.Paint = Paint;
         Win.HitTest = HitTest;
         Win.Click = Click;
         Win.Key = Key;
+        Win.Wheel = Wheel;
         Win.Tick = Tick;
         Win.QueryClose = QueryClose;
         ShRegisterWindow(&Win);
     }
-    if (!Win.Open) Check();
+    if (Win.Open) { ShBringToFront(&Win); return STATUS_SUCCESS; }
+    if (Full.Open) return STATUS_SUCCESS;                  /* already on its way */
+    Check();
+    Go(PG_UPDATES);
+    ShEditSet(&KeyEdit, "", FALSE);
+    {   /* ApexOS 2012's own start-up sound, from the disc, as its Setup opens */
+        static PVOID wave;
+        static ULONG waveSize;
+        WCHAR wp[96];
+        _snwprintf(wp, ARRAYSIZE(wp), L"%sAPEX\\MEDIA\\STARTUP.WAV", Disc);
+        if (!wave && !NT_SUCCESS(IoReadWholeFile(wp, &wave, &waveSize))) wave = NULL;
+        if (wave) ApxwPlaySound(wave, waveSize, 256);
+    }
     ShOpenWindow(&Win);
     ShBringToFront(&Win);
     return STATUS_SUCCESS;
