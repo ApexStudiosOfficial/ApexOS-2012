@@ -656,9 +656,10 @@ def theme2011(inst=glass_tone, shift=0, room=(0.45, 1.6, 6500), pad_bright=0.15,
 
 
 def apex2012():
-    """soft and airy: glassy tones that swell in rather than strike, a wide E major colour, breathy swishes.
-    No STARTUP here: ApexOS 2012's startup sound is fixed (MEDIA\\STARTUP.WAV, mkassets.py), like Vista's."""
-    return theme2011()
+    """in the manner of Windows 8: cool, airy synth tones that bloom in with a breath of air (modsounds.py).
+    No STARTUP here: the startup sound is fixed (MEDIA\\STARTUP.WAV, mkassets.py)."""
+    import modsounds
+    return modsounds.theme8()
 
 
 def landscapes():
