@@ -142,7 +142,7 @@ static const char StartPage[] =                /* ApexOS 2012: the start page in
     "<a class='tile t6 wide' href='http://frogfind.com/'><img src='apex://res/TSISIMPLE.PNG'><span class=d>FrogFind makes any site easy to read</span><span class=n>Simple Web</span></a>"
     "</div></div>"
     "<div class=group><h3>Classic Web</h3><div class=tiles>"
-    "<a class='tile t11 wide' href='apex://start'><img src='apex://res/TSIHELLO.PNG'><span class=d>Welcome to ApexOS 2012. Apex Thundershock 7 is ready.</span><span class=n>ApexOS 2012</span></a>"
+    "<a class='tile t11 wide' href='apex://start'><img src='apex://res/TSIHELLO.PNG'><span class=d>Welcome to ApexOS 2012. Apex Thundershock 5 is ready.</span><span class=n>ApexOS 2012</span></a>"
     "<a class='tile t7' href='http://68k.news/'><img src='apex://res/TSIOLD.PNG'><span class=n>68k.news</span></a>"
     "<a class='tile t8' href='https://wiby.me/'><img src='apex://res/TSIFIND.PNG'><span class=n>Wiby</span></a>"
     "<a class='tile t9' href='http://info.cern.ch/hypertext/WWW/TheProject.html'><img src='apex://res/TSIFIRST.PNG'><span class=n>The First Web Site</span></a>"
@@ -2181,13 +2181,7 @@ static VOID MenuCommand(PSHWINDOW w, int Cmd)
     case CMD_HOME: Navigate(HOME_URL, NULL, 0); ShInvalidateWindow(w); return;
     case CMD_LIVEBAR: LiveHidden = !LiveHidden; LiveSave(); DoLayout(TRUE); ShInvalidateWindow(w); return;
     case CMD_OPTIONS: ShOpenWindow(&BrowserOptionsWindow); return;
-    case CMD_ABOUT: {
-        static PCSTR const ok[] = { "OK" };
-        ShMessageBox(w, "About " APP_NAME, APP_NAME "\nThe web browser of ApexOS 2012 (Apex Browser until Milestone 30)\n\n"
-                     "Tabs, CSS flex and grid, calc(), gradients and shadows, JavaScript, and secure sites over TLS 1.2.",
-                     MB_ICON_INFO, ok, 1, 0, 0, NULL, NULL);
-        return;
-    }
+    case CMD_ABOUT: TsShowAbout(w, 5); return;      /* this version's About box, dressed for its year */
     }
     if (Cmd >= CMD_ENGINE + 10 && Cmd < CMD_ENGINE + 10 + (int)ARRAYSIZE(Engines)) {      /* Favorites: the site's front page */
         CHAR u[HTTP_URL_MAX];
